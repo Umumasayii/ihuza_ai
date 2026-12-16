@@ -13,3 +13,10 @@ venv/
 .ipynb_checkpoints/
 .streamlit/secrets.toml
 .env
+
+# app database (holds user feedback)
+*.db
+*.building
+*.egg-info/
+.pytest_cache/
+dist/

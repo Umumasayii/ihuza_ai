@@ -145,22 +145,32 @@ STOP = list(ENGLISH_STOP_WORDS | {
 
 @dataclass
 class Profiles:
+    """Everything the ranker knows, built only from tenders with year <= cutoff_year."""
     cutoff_year: int
     vectorizer: TfidfVectorizer
     tender_ids: np.ndarray            # rows of X
-    X: sparse.csr_matrix              # tender TF-IDF (years <= cutoff)
+    tender_buyer: np.ndarray          # buyer index (into buyer_ids) per tender row, -1 if none
+    X: sparse.csr_matrix              # tender TF-IDF
     supplier_ids: np.ndarray
-    P_sup: sparse.csr_matrix          # supplier profiles, L2-normalised
+    P_sup: sparse.csr_matrix          # supplier profile: bids (x1) + wins (x3), L2-normalised
+    P_win: sparse.csr_matrix          # supplier profile from wins only, L2-normalised
+    W_win: sparse.csr_matrix          # supplier x tender, 1 = won (for explanations)
+    n_wins: np.ndarray                # per supplier, past wins
+    n_bids: np.ndarray                # per supplier, past bids
+    last_year: np.ndarray             # per supplier, last year seen bidding or winning
     buyer_ids: np.ndarray
-    P_buy: sparse.csr_matrix          # buyer profiles, L2-normalised
-    wins_buyer: pd.Series             # (supplier_id, buyer_id) -> n past wins
+    P_buy: sparse.csr_matrix          # buyer profile, L2-normalised
+    WB: np.ndarray                    # supplier x buyer, number of past wins (dense, small)
+    BB: np.ndarray                    # supplier x buyer, number of past bids
 
 
 def _indicator(rows, cols, w, row_ids, col_ids) -> sparse.csr_matrix:
     ri, ci = pd.Index(row_ids).get_indexer(rows), pd.Index(col_ids).get_indexer(cols)
     ok = (ri >= 0) & (ci >= 0)
-    return sparse.csr_matrix((np.full(ok.sum(), w, float), (ri[ok], ci[ok])),
-                             shape=(len(row_ids), len(col_ids)))
+    m = sparse.csr_matrix((np.full(ok.sum(), w, float), (ri[ok], ci[ok])),
+                          shape=(len(row_ids), len(col_ids)))
+    m.sum_duplicates()
+    return m
 
 
 def build_profiles(cutoff_year: int = TEST_YEAR - 1) -> Profiles:
@@ -173,16 +183,29 @@ def build_profiles(cutoff_year: int = TEST_YEAR - 1) -> Profiles:
     vec = TfidfVectorizer(stop_words=STOP, ngram_range=(1, 2), min_df=2, max_df=0.3,
                           sublinear_tf=True, max_features=50_000,
                           token_pattern=r"(?u)\b[^\W\d_][\w\-]{2,}\b")
-    X = vec.fit_transform(t.text)
+    X = vec.fit_transform(t.text).tocsr()
 
     sid = np.array(sorted(set(bid.supplier_id) | set(win.supplier_id)))
-    W = (_indicator(bid.supplier_id, bid.ocid, BID_WEIGHT, sid, tid)
-         + _indicator(win.supplier_id, win.ocid, WIN_WEIGHT, sid, tid))
+    W_bid = _indicator(bid.supplier_id, bid.ocid, 1.0, sid, tid)
+    W_win = _indicator(win.supplier_id, win.ocid, 1.0, sid, tid)
+    P_sup = normalize((BID_WEIGHT * W_bid + WIN_WEIGHT * W_win) @ X).tocsr()
+    P_win = normalize(W_win @ X).tocsr()
+
     bids_ = np.array(sorted(t.buyer_id.dropna().unique()))
-    B = _indicator(t.buyer_id, t.ocid, 1.0, bids_, tid)
-    wb = win.merge(t[["ocid", "buyer_id"]], on="ocid").groupby(["supplier_id", "buyer_id"]).size()
-    return Profiles(cutoff_year, vec, tid, X.tocsr(), sid, normalize(W @ X).tocsr(),
-                    bids_, normalize(B @ X).tocsr(), wb)
+    tb = pd.Index(bids_).get_indexer(t.buyer_id)
+    B = _indicator(t.buyer_id, t.ocid, 1.0, bids_, tid)           # buyer x tender
+    WB = (W_win @ B.T).toarray().astype(np.float32)                  # supplier x buyer wins
+    BB = (W_bid @ B.T).toarray().astype(np.float32)                  # supplier x buyer bids
+
+    years = t.year.to_numpy()
+    seen = (W_bid + W_win).tocoo()
+    last = np.zeros(len(sid), dtype=int)
+    np.maximum.at(last, seen.row, years[seen.col])
+
+    return Profiles(cutoff_year, vec, tid, tb, X, sid, P_sup, P_win, W_win.tocsr(),
+                    np.asarray(W_win.sum(1)).ravel().astype(int),
+                    np.asarray(W_bid.sum(1)).ravel().astype(int), last,
+                    bids_, normalize(B @ X).tocsr(), WB, BB)
 
 
 def get_profiles(cutoff_year: int = TEST_YEAR - 1, rebuild: bool = False) -> Profiles:
@@ -203,3 +226,23 @@ def top_terms(prof: Profiles, row, k: int = 8) -> list[str]:
 
 if __name__ == "__main__":
     build_tables()
+
+
+def slim(prof: Profiles) -> Profiles:
+    """Smaller copy for deployment, same rankings:
+    - drop the vectorizer's `stop_words_` (hundreds of thousands of discarded rare terms,
+      kept by scikit-learn only for inspection; not used by transform)
+    - store TF-IDF matrices as float32 and count matrices as uint16."""
+    import copy
+    p = copy.copy(prof)
+    p.vectorizer = copy.copy(prof.vectorizer)
+    if hasattr(p.vectorizer, "stop_words_"):
+        p.vectorizer.stop_words_ = None
+    p.vectorizer.dtype = np.float32
+    for k in ("X", "P_sup", "P_win", "P_buy"):
+        setattr(p, k, getattr(prof, k).astype(np.float32))
+    p.W_win = prof.W_win.astype(np.float32)
+    p.WB = prof.WB.astype(np.uint16)
+    p.BB = prof.BB.astype(np.uint16)
+    p.tender_buyer = prof.tender_buyer.astype(np.int32)
+    return p

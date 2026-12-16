@@ -1,0 +1,254 @@
+"""Ihuza ranking model: score suppliers for a tender, and buyers for a supplier.
+
+Score of supplier s for tender q (a simple weighted sum, weights tuned on 2024):
+
+    score = w_text   * cos(q, profile of everything s bid on or won)
+          + w_winsim * cos(q, profile of what s won)
+          + w_buyer  * log(1 + past wins of s with this buyer)
+          + w_bidbuy * log(1 + past bids of s with this buyer)
+          + w_pop    * log(1 + past wins of s)
+          + w_recent * [s was active in the last 2 years]
+
+Baselines: popularity (past wins only) and text-only (cosine only, no history).
+Explanations are template sentences built only from facts in the data.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+from scipy import sparse
+
+from ihuza.load import clean_text
+from ihuza.profiles import Profiles
+
+FEATURES = ["text", "winsim", "buyer", "bidbuy", "pop", "recent"]
+
+# Fixed scorers. "ihuza" weights are replaced by the tuned ones in train_model.py.
+BASELINES = {
+    "popularity": {"pop": 1.0},
+    "text_only": {"text": 1.0},
+}
+# Words that carry no meaning in a reason sentence ("matches 'original', 'size'")
+EXPLAIN_SKIP = {
+    "original", "model", "modele", "voir", "specification", "specifications", "spec", "size",
+    "set", "format", "bureau", "district", "office", "black", "white", "double", "type",
+    "quality", "standard", "new", "box", "unit", "units", "per", "each", "pcs", "piece",
+    "minimum", "maximum", "high", "good", "small", "big", "large", "medium", "pack", "required",
+    "including", "include", "provide", "provided", "similar", "equivalent", "brand", "colour",
+    "color", "capacity", "length", "width", "weight", "kg", "ml", "litre", "liters", "cm", "mm",
+    "use", "used", "annual", "district", "sector", "staff", "materials", "material",
+    "equipment", "equipments", "tools", "products", "product", "consumables", "accessories",
+    "related", "different", "assorted", "according", "attached", "document", "tender",
+    "re-advertisement", "readvertisement", "advertisement", "re-advertised", "re-advertise",
+    "readvertised", "re-tender", "retender",
+}
+
+
+def _meaningful(term: str) -> bool:
+    toks = term.split()
+    return not all(t in EXPLAIN_SKIP for t in toks) and toks[0] not in EXPLAIN_SKIP \
+        and toks[-1] not in EXPLAIN_SKIP and len(term) > 3
+
+
+DEFAULT_WEIGHTS = {"text": 1.0, "winsim": 0.5, "buyer": 0.1, "bidbuy": 0.02,
+                   "pop": 0.02, "recent": 0.05}
+
+
+# ---------------------------------------------------------------- features
+def tender_features(prof: Profiles, Q: sparse.csr_matrix, buyer_idx: np.ndarray) -> dict:
+    """Feature matrices (n_tenders x n_suppliers) for a batch of tender vectors Q."""
+    n = Q.shape[0]
+    f = {"text": (Q @ prof.P_sup.T).toarray().astype(np.float32),
+         "winsim": (Q @ prof.P_win.T).toarray().astype(np.float32)}
+    buyer = np.zeros((n, len(prof.supplier_ids)), np.float32)
+    bidbuy = np.zeros_like(buyer)
+    known = buyer_idx >= 0
+    buyer[known] = np.log1p(prof.WB[:, buyer_idx[known]].T)
+    bidbuy[known] = np.log1p(prof.BB[:, buyer_idx[known]].T)
+    f["buyer"], f["bidbuy"] = buyer, bidbuy
+    # supplier-level priors are 1 x n_suppliers and broadcast across tenders
+    f["pop"] = np.log1p(prof.n_wins).astype(np.float32)[None, :]
+    f["recent"] = (prof.last_year >= prof.cutoff_year - 1).astype(np.float32)[None, :]
+    return f
+
+
+def combine(f: dict, weights: dict) -> np.ndarray:
+    out = None
+    for k, w in weights.items():
+        if w:
+            term = w * f[k]
+            out = term if out is None else out + term
+    shape = (f["text"].shape[0], f["text"].shape[1])
+    return np.broadcast_to(out, shape).copy() if out is not None else np.zeros(shape, np.float32)
+
+
+# ---------------------------------------------------------------- model
+@dataclass
+class IhuzaModel:
+    prof: Profiles
+    weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    supplier_names: dict = field(default_factory=dict)     # supplier_id -> display name
+    supplier_flags: pd.DataFrame | None = None             # is_company, woman_led by supplier_id
+    buyer_names: dict = field(default_factory=dict)
+    version: str = "ihuza-v1"
+
+    # ---- helpers
+    def _sidx(self) -> dict:
+        if not hasattr(self, "_sidx_cache"):
+            self._sidx_cache = {s: i for i, s in enumerate(self.prof.supplier_ids)}
+        return self._sidx_cache
+
+    def _bidx(self, buyer_id) -> int:
+        if buyer_id is None:
+            return -1
+        hit = np.flatnonzero(self.prof.buyer_ids == buyer_id)
+        return int(hit[0]) if len(hit) else -1
+
+    def _buyer_sizes(self) -> np.ndarray:
+        if not hasattr(self, "_bsize_cache"):
+            tb = self.prof.tender_buyer
+            self._bsize_cache = np.bincount(tb[tb >= 0], minlength=len(self.prof.buyer_ids))
+        return self._bsize_cache
+
+    def _terms(self) -> np.ndarray:
+        if not hasattr(self, "_terms_cache"):
+            self._terms_cache = self.prof.vectorizer.get_feature_names_out()
+        return self._terms_cache
+
+    def vectorize(self, text: str) -> sparse.csr_matrix:
+        return self.prof.vectorizer.transform([clean_text(text)]).tocsr()
+
+    # ---- tender -> suppliers
+    MODES = ("standard", "new_suppliers")
+    MIN_BUYER_TENDERS = 5      # buyers suggested to a supplier need at least 5 goods tenders
+    EMERGING_MAX_WINS = 3      # "new suppliers" = 0-3 past wins
+    ACTIVE_YEARS = 2           # ... and seen bidding in the last 2 years
+
+    def rank_suppliers(self, text: str, buyer_id: str | None = None, k: int = 5,
+                       mode: str = "standard", woman_led_only: bool = False) -> list[dict]:
+        """Top-k suppliers for a tender text.
+
+        mode="standard"       tuned weights (text + history), all known suppliers
+        mode="new_suppliers"  text similarity only, among recently active suppliers with
+                              0-3 past wins: history favours incumbents, and the 2025 test
+                              showed text alone finds emerging winners better
+        """
+        if mode not in self.MODES:
+            raise ValueError(f"mode must be one of {self.MODES}")
+        q = self.vectorize(text)
+        if q.nnz == 0:
+            return []
+        p = self.prof
+        b = self._bidx(buyer_id)
+        f = tender_features(p, q, np.array([b]))
+        if mode == "standard":
+            score = combine(f, self.weights)[0]
+        else:
+            score = combine(f, {"text": self.weights.get("text", 1.0),
+                                "winsim": self.weights.get("winsim", 0.5)})[0].copy()
+            keep = (p.n_wins <= self.EMERGING_MAX_WINS) & \
+                   (p.last_year >= p.cutoff_year - self.ACTIVE_YEARS + 1)
+            score[~keep] = -np.inf
+        if woman_led_only and self.supplier_flags is not None:
+            wl = self.supplier_flags.woman_led.reindex(p.supplier_ids).fillna(False).to_numpy()
+            score[~wl] = -np.inf
+        top = [i for i in np.argsort(-score)[:k] if np.isfinite(score[i]) and score[i] > 0]
+        return [self._supplier_result(i, score[i], q, b, f) for i in top]
+
+    def _supplier_result(self, i, score, q, b, f) -> dict:
+        p = self.prof
+        sid = p.supplier_ids[i]
+        row = {"supplier_id": sid, "name": self.supplier_names.get(sid, sid),
+               "score": round(float(score), 4), "reason": self.explain(i, q, b),
+               "past_wins": int(p.n_wins[i]), "past_bids": int(p.n_bids[i]),
+               "last_active": int(p.last_year[i])}
+        if self.supplier_flags is not None and sid in self.supplier_flags.index:
+            fl = self.supplier_flags.loc[sid]
+            row.update(woman_led=bool(fl.woman_led), is_company=bool(fl.is_company))
+        return row
+
+    def explain(self, i: int, q: sparse.csr_matrix, b: int, max_terms: int = 3) -> str:
+        """One line, built only from facts in the data."""
+        p = self.prof
+        parts = []
+        # similar past wins: won tenders whose text is close to this tender
+        won = p.W_win[i].indices
+        if len(won):
+            sims = (p.X[won] @ q.T).toarray().ravel()
+            n_sim = int((sims >= 0.2).sum())
+            if n_sim:
+                parts.append(f"won {n_sim} similar tender{'s' if n_sim > 1 else ''} before")
+        if b >= 0 and p.WB[i, b] > 0:
+            n = int(p.WB[i, b])
+            parts.append(f"won {n} past tender{'s' if n > 1 else ''} from this buyer")
+        elif b >= 0 and p.BB[i, b] > 0:
+            n = int(p.BB[i, b])
+            parts.append(f"bid {n} time{'s' if n > 1 else ''} for this buyer")
+        if not parts and p.n_wins[i]:
+            parts.append(f"{int(p.n_wins[i])} past win{'s' if p.n_wins[i] > 1 else ''} in total")
+        # shared words: strongest terms present in both the tender and the supplier's history
+        overlap = q.multiply(p.P_sup[i]).tocsr()
+        if overlap.nnz:
+            terms = self._terms()
+            order = np.argsort(-overlap.data)
+            picked: list[str] = []
+            for j in order:
+                t = terms[overlap.indices[j]]
+                if _meaningful(t) and not any(t in x or x in t for x in picked):
+                    picked.append(t)
+                if len(picked) == max_terms:
+                    break
+            if picked:
+                parts.append("matches " + ", ".join(f"'{t}'" for t in picked) + " in this tender")
+        s = "; ".join(parts) or "similar wording to its past bids"
+        return s[0].upper() + s[1:] + "."
+
+    # ---- supplier -> buyers
+    def rank_buyers(self, supplier_id: str, k: int = 5) -> list[dict]:
+        i = self._sidx().get(supplier_id)
+        if i is None:
+            return []
+        p = self.prof
+        sim = (p.P_buy @ p.P_sup[i].T).toarray().ravel()
+        score = sim + self.weights.get("buyer", 0.1) * np.log1p(p.WB[i]) \
+                    + self.weights.get("bidbuy", 0.02) * np.log1p(p.BB[i])
+        # buyers with very few tenders have noisy profiles: only suggest them if already known
+        n_tenders = self._buyer_sizes()
+        score[(n_tenders < self.MIN_BUYER_TENDERS) & (p.WB[i] == 0)] = -np.inf
+        top = np.argsort(-score)[:k]
+        out = []
+        for j in top:
+            bid = p.buyer_ids[j]
+            wins, bids = int(p.WB[i, j]), int(p.BB[i, j])
+            if wins:
+                hist = f"you won {wins} of its past tenders"
+            elif bids:
+                hist = f"you bid {bids} time{'s' if bids > 1 else ''} but have not won yet"
+            else:
+                hist = "a new buyer for you"
+            n_t = int(n_tenders[j])
+            terms = self._shared_terms(p.P_buy[j], p.P_sup[i])
+            reason = f"Buys what you sell ({terms}); {n_t} goods tenders so far; {hist}."
+            out.append({"buyer_id": bid, "name": self.buyer_names.get(bid, bid),
+                        "score": round(float(score[j]), 4), "similarity": round(float(sim[j]), 3),
+                        "past_wins": wins, "past_bids": bids, "reason": reason})
+        return out
+
+    def _shared_terms(self, a, b, k: int = 3) -> str:
+        ov = a.multiply(b).tocsr()
+        if not ov.nnz:
+            return "related items"
+        terms = self._terms()
+        picked: list[str] = []
+        for j in np.argsort(-ov.data):
+            t = terms[ov.indices[j]]
+            if _meaningful(t) and not any(t in x or x in t for x in picked):
+                picked.append(t)
+            if len(picked) == k:
+                break
+        return ", ".join(f"'{t}'" for t in picked) or "related items"
+
+    def __getstate__(self):   # don't pickle caches
+        return {k: v for k, v in self.__dict__.items() if not k.endswith("_cache")}

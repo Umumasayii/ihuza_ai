@@ -15,8 +15,8 @@ print("1/4 tenders, winners, bidders, split ...")
 load.build()
 print("2/4 suppliers, buyers ...")
 profiles.build_tables()
-print("3/4 TF-IDF profiles (history up to 2024 for evaluation, up to 2025 for the app) ...")
-for cy in (2024, 2025):
+print("3/4 TF-IDF profiles (up to 2023 for tuning, 2024 for testing, 2025 for the app) ...")
+for cy in (2023, 2024, 2025):
     p = profiles.get_profiles(cy, rebuild=True)
     print(f"  cutoff {cy}: {len(p.tender_ids):,} tenders, {len(p.supplier_ids):,} suppliers, "
           f"vocab {len(p.vectorizer.vocabulary_):,}")

@@ -1,0 +1,16 @@
+# keep the image small and free of raw data, caches and local config
+data/
+.git/
+.claude/
+.venv/
+venv/
+dist/
+notebooks/
+tests/
+docs/
+scripts/
+**/__pycache__/
+**/*.pyc
+*.egg-info/
+.pytest_cache/
+*.building

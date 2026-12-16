@@ -1,0 +1,182 @@
+"""Functional and edge-case tests for the Ihuza API.   Run:  python -m pytest -q"""
+import re
+
+VALID_TEXT = {"text": "supply of maize flour and beans for prisoners"}
+
+
+# ---------------------------------------------------------------- service
+def test_health(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    body = r.json()
+    assert body == {"status": "ok", "model_loaded": True, "database_ok": True}
+
+
+def test_version(client):
+    r = client.get("/version")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["model_version"].startswith("ihuza-")
+    assert 0 <= body["test_2025"]["Hit@5"] <= 1
+    assert "CC BY-NC-SA" in body["data_source"]
+
+
+# ---------------------------------------------------------------- tender -> suppliers
+def test_match_free_text(client):
+    r = client.post("/match/tender", json=VALID_TEXT)
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["suggestions"]) == 5
+    assert [s["rank"] for s in body["suggestions"]] == [1, 2, 3, 4, 5]
+    scores = [s["score"] for s in body["suggestions"]]
+    assert scores == sorted(scores, reverse=True)
+    for s in body["suggestions"]:
+        assert s["reason"].endswith(".") and len(s["reason"]) > 10
+    assert "officer decides" in body["disclaimer"]
+
+
+def test_reason_uses_words_from_the_tender(client):
+    r = client.post("/match/tender", json=VALID_TEXT).json()
+    quoted = re.findall(r"'([^']+)'", r["suggestions"][0]["reason"])
+    assert quoted, "reason should quote matching words"
+    assert all(any(w in VALID_TEXT["text"] for w in q.split()) for q in quoted)
+
+
+def test_match_open_tender(client, open_tender):
+    r = client.post("/match/tender", json={"ocid": open_tender["ocid"], "k": 10})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["query_id"] == open_tender["ocid"]
+    assert body["buyer_name"]
+    assert len(body["suggestions"]) == 10
+    assert body["actual_winners"]          # awarded tender: real winner shown for checking
+
+
+def test_new_suppliers_mode_only_returns_emerging_firms(client):
+    r = client.post("/match/tender", json={**VALID_TEXT, "mode": "new_suppliers"})
+    assert r.status_code == 200
+    assert all(s["past_wins"] <= 3 for s in r.json()["suggestions"])
+
+
+def test_woman_led_filter(client):
+    r = client.post("/match/tender", json={**VALID_TEXT, "woman_led_only": True})
+    assert r.status_code == 200
+    assert r.json()["suggestions"]
+    assert all(s["woman_led"] for s in r.json()["suggestions"])
+
+
+def test_buyer_history_is_used(client, open_tender):
+    with_buyer = client.post("/match/tender", json={**VALID_TEXT,
+                                                    "buyer_id": open_tender["buyer_id"]})
+    assert with_buyer.status_code == 200
+    assert with_buyer.json()["buyer_name"]
+
+
+# ---------------------------------------------------------------- edge cases
+def test_text_and_ocid_together_rejected(client, open_tender):
+    r = client.post("/match/tender", json={**VALID_TEXT, "ocid": open_tender["ocid"]})
+    assert r.status_code == 422
+
+
+def test_neither_text_nor_ocid_rejected(client):
+    assert client.post("/match/tender", json={"k": 5}).status_code == 422
+
+
+def test_text_too_short(client):
+    assert client.post("/match/tender", json={"text": "ab"}).status_code == 422
+
+
+def test_gibberish_text_gives_clear_error(client):
+    r = client.post("/match/tender", json={"text": "qqqq zzzz xxxx"})
+    assert r.status_code == 422
+    assert "product words" in r.json()["detail"]
+
+
+def test_k_out_of_range(client):
+    assert client.post("/match/tender", json={**VALID_TEXT, "k": 0}).status_code == 422
+    assert client.post("/match/tender", json={**VALID_TEXT, "k": 500}).status_code == 422
+
+
+def test_unknown_mode(client):
+    assert client.post("/match/tender", json={**VALID_TEXT, "mode": "magic"}).status_code == 422
+
+
+def test_unknown_field_rejected(client):
+    r = client.post("/match/tender", json={**VALID_TEXT, "officer_phone": "0788000000"})
+    assert r.status_code == 422
+
+
+def test_unknown_open_tender(client):
+    assert client.post("/match/tender", json={"ocid": "does-not-exist"}).status_code == 404
+
+
+def test_unknown_buyer(client):
+    r = client.post("/match/tender", json={**VALID_TEXT, "buyer_id": "RW-NOPE"})
+    assert r.status_code == 404
+
+
+# ---------------------------------------------------------------- supplier -> buyers
+def test_match_supplier(client, known_supplier):
+    r = client.post("/match/supplier", json={"supplier_id": known_supplier["supplier_id"]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["name"] == known_supplier["display_name"]
+    assert len(body["suggestions"]) == 5
+    assert all(s["reason"].startswith("Buys what you sell") for s in body["suggestions"])
+
+
+def test_unknown_supplier(client):
+    r = client.post("/match/supplier", json={"supplier_id": "RW-RRA-SUPLR-unknown"})
+    assert r.status_code == 404
+
+
+# ---------------------------------------------------------------- search
+def test_search_suppliers(client):
+    r = client.get("/suppliers", params={"q": "ltd", "limit": 5})
+    assert r.status_code == 200
+    rows = r.json()
+    assert 0 < len(rows) <= 5
+    assert not any(k in rows[0] for k in ("email", "phone", "telephone", "contact"))
+
+
+def test_search_open_tenders(client):
+    r = client.get("/tenders/open", params={"q": "fuel"})
+    assert r.status_code == 200
+    assert all("ocid" in t and "title" in t for t in r.json())
+
+
+def test_search_limit_validated(client):
+    assert client.get("/suppliers", params={"limit": 0}).status_code == 422
+
+
+# ---------------------------------------------------------------- feedback + monitoring
+def test_feedback_roundtrip(client, known_supplier):
+    before = client.get("/feedback/summary").json()["total"]
+    r = client.post("/feedback", json={"kind": "tender", "query_id": "text:abc",
+                                       "suggested_id": known_supplier["supplier_id"],
+                                       "rank": 1, "vote": 1, "comment": "Relevant supplier"})
+    assert r.status_code == 201
+    assert r.json()["stored"] is True
+    after = client.get("/feedback/summary").json()
+    assert after["total"] == before + 1
+    assert after["helpful"] >= 1
+
+
+def test_feedback_invalid_vote(client):
+    r = client.post("/feedback", json={"kind": "tender", "query_id": "q", "suggested_id": "s",
+                                       "rank": 1, "vote": 5})
+    assert r.status_code == 422
+
+
+def test_feedback_comment_too_long(client):
+    r = client.post("/feedback", json={"kind": "supplier", "query_id": "q", "suggested_id": "s",
+                                       "rank": 1, "vote": -1, "comment": "x" * 281})
+    assert r.status_code == 422
+
+
+def test_monitoring_records_requests(client):
+    client.get("/health")
+    r = client.get("/monitoring")
+    assert r.status_code == 200
+    endpoints = {row["endpoint"] for row in r.json()["requests"]}
+    assert "GET /health" in endpoints

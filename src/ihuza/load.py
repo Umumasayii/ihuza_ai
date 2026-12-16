@@ -84,13 +84,13 @@ def load_item_lines(ocids: set[str]) -> pd.DataFrame:
     return it[["main_ocid", "t"]]
 
 
-def load_tenders() -> pd.DataFrame:
+def load_tenders(years=YEARS, extra_cols: tuple = ()) -> pd.DataFrame:
     cols = ["ocid", "buyer_id", "buyer_name", "tender_description", "tender_title",
             "tender_mainProcurementCategory", "tender_tenderPeriod_startDate"]
     m = pd.read_csv(CSV_DIR / "main.csv", usecols=cols, dtype=str)
     m = m[m.tender_mainProcurementCategory == CATEGORY].copy()
     m["year"] = pd.to_datetime(m.tender_tenderPeriod_startDate, errors="coerce", utc=True).dt.year
-    m = m[m.year.isin(YEARS)].copy()
+    m = m[m.year.isin(years)].copy()
     m["year"] = m.year.astype(int)
     m["buyer_name"] = m.buyer_name.str.replace(_SPACE, " ", regex=True).str.strip()
 
@@ -112,7 +112,7 @@ def load_tenders() -> pd.DataFrame:
     parts = parts[parts.t.str.len() > 0].drop_duplicates(["main_ocid", "t"])
     text = parts.sort_values("order", kind="stable").groupby("main_ocid").t.agg(" | ".join)
     m["text"] = m.ocid.map(text).fillna("")
-    return m[["ocid", "year", "buyer_id", "buyer_name", "text"]].reset_index(drop=True)
+    return m[["ocid", "year", "buyer_id", "buyer_name", "text", *extra_cols]].reset_index(drop=True)
 
 
 def load_pairs(fname: str, ocids) -> pd.DataFrame:

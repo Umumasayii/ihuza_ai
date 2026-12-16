@@ -1,0 +1,144 @@
+{
+  "model_version": "ihuza-v1",
+  "trained_on": "Umucyo OCDS goods tenders 2018-2025 (final model)",
+  "built": "2026-12-16",
+  "weights": {
+    "text": 1.0,
+    "winsim": 0.5,
+    "buyer": 0.05,
+    "bidbuy": 0.02,
+    "pop": 0.05,
+    "recent": 0.3
+  },
+  "tuning": {
+    "profiles": "2018-2023",
+    "tuned_on": 2024,
+    "objective": "MRR",
+    "metrics": {
+      "Hit@5": 0.3883603805260213,
+      "Hit@10": 0.4583100167879127,
+      "MRR": 0.28116656083640507,
+      "n_tenders": 1787
+    }
+  },
+  "test": {
+    "profiles": "2018-2024",
+    "tested_on": 2025,
+    "results": {
+      "Popularity (most past wins)": {
+        "all": {
+          "Hit@5": 0.06376262626262626,
+          "Hit@10": 0.09848484848484848,
+          "MRR": 0.0503929567560658,
+          "n_tenders": 1584
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.07234957020057306,
+          "Hit@10": 0.11174785100286533,
+          "MRR": 0.057179400789117645,
+          "n_tenders": 1396
+        },
+        "woman-led winners": {
+          "Hit@5": 0.0,
+          "Hit@10": 0.03048780487804878,
+          "MRR": 0.014993038067576937,
+          "n_tenders": 492
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.0,
+          "Hit@10": 0.0,
+          "MRR": 0.0003562807115100791,
+          "n_tenders": 592
+        }
+      },
+      "Incumbent (past wins with this buyer, then popularity)": {
+        "all": {
+          "Hit@5": 0.1294191919191919,
+          "Hit@10": 0.1976010101010101,
+          "MRR": 0.08798576320683646,
+          "n_tenders": 1584
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.14684813753581663,
+          "Hit@10": 0.22421203438395415,
+          "MRR": 0.09983484879629581,
+          "n_tenders": 1396
+        },
+        "woman-led winners": {
+          "Hit@5": 0.11585365853658537,
+          "Hit@10": 0.16463414634146342,
+          "MRR": 0.07219312585902933,
+          "n_tenders": 492
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.0033783783783783786,
+          "Hit@10": 0.013513513513513514,
+          "MRR": 0.0050686889191592505,
+          "n_tenders": 592
+        }
+      },
+      "Ihuza without history (text similarity only)": {
+        "all": {
+          "Hit@5": 0.27335858585858586,
+          "Hit@10": 0.35858585858585856,
+          "MRR": 0.18313982958460265,
+          "n_tenders": 1584
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.31017191977077363,
+          "Hit@10": 0.4068767908309456,
+          "MRR": 0.20780335964327404,
+          "n_tenders": 1396
+        },
+        "woman-led winners": {
+          "Hit@5": 0.15853658536585366,
+          "Hit@10": 0.22357723577235772,
+          "MRR": 0.09725813330426022,
+          "n_tenders": 492
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.10641891891891891,
+          "Hit@10": 0.13006756756756757,
+          "MRR": 0.07136968235613396,
+          "n_tenders": 592
+        }
+      },
+      "Ihuza (text + history)": {
+        "all": {
+          "Hit@5": 0.3428030303030303,
+          "Hit@10": 0.42045454545454547,
+          "MRR": 0.2582457397977826,
+          "n_tenders": 1584
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.38896848137535817,
+          "Hit@10": 0.47707736389684813,
+          "MRR": 0.2930238193694037,
+          "n_tenders": 1396
+        },
+        "woman-led winners": {
+          "Hit@5": 0.21951219512195122,
+          "Hit@10": 0.3089430894308943,
+          "MRR": 0.14872416176347014,
+          "n_tenders": 492
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.07601351351351351,
+          "Hit@10": 0.09121621621621621,
+          "MRR": 0.059206163469412355,
+          "n_tenders": 592
+        }
+      }
+    },
+    "supplier_to_buyer": {
+      "Hit@5": 0.4664484451718494,
+      "n_suppliers": 611,
+      "Hit@5 (new buyers only)": 0.11990950226244344,
+      "n_suppliers_new": 442
+    }
+  },
+  "n_suppliers": 4909,
+  "n_buyers": 231,
+  "data_source": "Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0",
+  "disclaimer": "Suggestions only; a procurement officer decides."
+}
