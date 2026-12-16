@@ -1,15 +1,24 @@
 """Ihuza ranking model: score suppliers for a tender, and buyers for a supplier.
 
-Score of supplier s for tender q (a simple weighted sum, weights tuned on 2024):
+Score of supplier s for tender q (weights tuned on 2024):
 
-    score = w_text   * cos(q, profile of everything s bid on or won)
-          + w_winsim * cos(q, profile of what s won)
-          + w_buyer  * log(1 + past wins of s with this buyer)
-          + w_bidbuy * log(1 + past bids of s with this buyer)
-          + w_pop    * log(1 + past wins of s)
-          + w_recent * [s was active in the last 2 years]
+    relevance = w_text   * cos(q, words of everything s bid on or won)
+              + w_winsim * cos(q, words of what s won)
+              + w_cat    * cos(categories of q, UNSPSC product categories s bid on or won)
+    history   = w_buyer  * log(1 + past wins of s with this buyer)
+              + w_bidbuy * log(1 + past bids of s with this buyer)
+              + w_pop    * log(1 + past wins of s)
+              + w_recent * [s was active in the last 2 years]
+    score     = relevance + history
 
-Baselines: popularity (past wins only) and text-only (cosine only, no history).
+Relevance filter (v2, serving only): a supplier is shown only if it has some word match
+AND has bid on or won in at least one of the request's product categories. In v1 a big,
+busy supplier with no link to the request could still reach the top 5 through history
+alone (e.g. a fuel company for 'paracetamol', pharmacies for 'tablet').
+Tested and rejected: score = relevance x (1 + history). It hides those cases too, but
+found fewer real 2024 winners (Hit@5 38% -> 33%), see reports/model_checks.md.
+
+Baselines: popularity (past wins only) and text-only (no history).
 Explanations are template sentences built only from facts in the data.
 """
 from __future__ import annotations
@@ -23,7 +32,9 @@ from scipy import sparse
 from ihuza.load import clean_text
 from ihuza.profiles import Profiles
 
-FEATURES = ["text", "winsim", "buyer", "bidbuy", "pop", "recent"]
+FEATURES = ["text", "winsim", "cat", "buyer", "bidbuy", "pop", "recent"]
+RELEVANCE = ("text", "winsim", "cat")
+HISTORY = ("buyer", "bidbuy", "pop", "recent")
 
 # Fixed scorers. "ihuza" weights are replaced by the tuned ones in train_model.py.
 BASELINES = {
@@ -59,7 +70,7 @@ def _meaningful(term: str) -> bool:
         and toks[-1] not in EXPLAIN_SKIP and len(term) > 3
 
 
-DEFAULT_WEIGHTS = {"text": 1.0, "winsim": 0.5, "buyer": 0.1, "bidbuy": 0.02,
+DEFAULT_WEIGHTS = {"text": 1.0, "winsim": 0.5, "cat": 0.5, "buyer": 0.1, "bidbuy": 0.02,
                    "pop": 0.02, "recent": 0.05}
 
 
@@ -69,6 +80,11 @@ def tender_features(prof: Profiles, Q: sparse.csr_matrix, buyer_idx: np.ndarray)
     n = Q.shape[0]
     f = {"text": (Q @ prof.P_sup.T).toarray().astype(np.float32),
          "winsim": (Q @ prof.P_win.T).toarray().astype(np.float32)}
+    if getattr(prof, "K", None) is not None:
+        from ihuza.profiles import infer_categories
+        f["cat"] = (infer_categories(prof, Q) @ prof.P_cat.T).toarray().astype(np.float32)
+    else:
+        f["cat"] = np.zeros_like(f["text"])
     buyer = np.zeros((n, len(prof.supplier_ids)), np.float32)
     bidbuy = np.zeros_like(buyer)
     known = buyer_idx >= 0
@@ -81,14 +97,39 @@ def tender_features(prof: Profiles, Q: sparse.csr_matrix, buyer_idx: np.ndarray)
     return f
 
 
-def combine(f: dict, weights: dict) -> np.ndarray:
+def _wsum(f: dict, weights: dict, keys) -> np.ndarray | None:
     out = None
-    for k, w in weights.items():
+    for k in keys:
+        w = weights.get(k, 0.0)
         if w:
             term = w * f[k]
             out = term if out is None else out + term
+    return out
+
+
+def combine(f: dict, weights: dict, form: str = "additive") -> np.ndarray:
+    """form="additive"   relevance + history          (used by the app)
+       form="multiply"   relevance * (1 + history)    (tested alternative, see docstring)
+    With no relevance weights (popularity / incumbent baselines) the score is history alone."""
     shape = (f["text"].shape[0], f["text"].shape[1])
-    return np.broadcast_to(out, shape).copy() if out is not None else np.zeros(shape, np.float32)
+    rel, hist = _wsum(f, weights, RELEVANCE), _wsum(f, weights, HISTORY)
+    if rel is None and hist is None:
+        return np.zeros(shape, np.float32)
+    if rel is None:
+        out = hist
+    elif hist is None:
+        out = rel
+    elif form == "multiply":
+        out = rel * (1.0 + hist)
+    else:
+        out = rel + hist
+    return np.broadcast_to(out, shape).copy()
+
+
+def relevance(f: dict, weights: dict) -> np.ndarray:
+    shape = (f["text"].shape[0], f["text"].shape[1])
+    rel = _wsum(f, weights, RELEVANCE)
+    return np.zeros(shape, np.float32) if rel is None else np.broadcast_to(rel, shape).copy()
 
 
 # ---------------------------------------------------------------- model
@@ -99,7 +140,7 @@ class IhuzaModel:
     supplier_names: dict = field(default_factory=dict)     # supplier_id -> display name
     supplier_flags: pd.DataFrame | None = None             # is_company, woman_led by supplier_id
     buyer_names: dict = field(default_factory=dict)
-    version: str = "ihuza-v1"
+    version: str = "ihuza-v2"
 
     # ---- helpers
     def _sidx(self) -> dict:
@@ -138,7 +179,7 @@ class IhuzaModel:
         """Top-k suppliers for a tender text.
 
         mode="standard"       tuned weights (text + history), all known suppliers
-        mode="new_suppliers"  text similarity only, among recently active suppliers with
+        mode="new_suppliers"  relevance only (text + categories), among recently active suppliers with
                               0-3 past wins: history favours incumbents, and the 2025 test
                               showed text alone finds emerging winners better
         """
@@ -150,19 +191,36 @@ class IhuzaModel:
         p = self.prof
         b = self._bidx(buyer_id)
         f = tender_features(p, q, np.array([b]))
+        rel = relevance(f, self.weights)[0]
         if mode == "standard":
             score = combine(f, self.weights)[0]
         else:
-            score = combine(f, {"text": self.weights.get("text", 1.0),
-                                "winsim": self.weights.get("winsim", 0.5)})[0].copy()
+            # emerging firms have little history, so rank on relevance alone
+            score = rel.copy()
             keep = (p.n_wins <= self.EMERGING_MAX_WINS) & \
                    (p.last_year >= p.cutoff_year - self.ACTIVE_YEARS + 1)
             score[~keep] = -np.inf
         if woman_led_only and self.supplier_flags is not None:
             wl = self.supplier_flags.woman_led.reindex(p.supplier_ids).fillna(False).to_numpy()
             score[~wl] = -np.inf
+        score[~self.relevant(rel, f)] = -np.inf
         top = [i for i in np.argsort(-score)[:k] if np.isfinite(score[i]) and score[i] > 0]
         return [self._supplier_result(i, score[i], q, b, f) for i in top]
+
+    # A supplier is shown only if it is about the request (thresholds set on 2024, see
+    # reports/model_checks.md; the hold-out metrics rank everyone, so the filter cannot
+    # flatter them):
+    MIN_TEXT = 0.02        # some word match (text or win-text cosine)
+    MIN_CAT = 0.02         # some overlap with the request's product categories
+
+    def relevant(self, rel: np.ndarray, f: dict) -> np.ndarray:
+        """Mask (n_suppliers,) of suppliers relevant enough to show for one request."""
+        text = np.maximum(f["text"][0], f["winsim"][0]) if "text" in f else rel
+        ok = text >= self.MIN_TEXT
+        cat = f.get("cat")
+        if cat is not None and float(cat.max()) > 0:   # categories known for this request
+            ok &= cat[0] >= self.MIN_CAT
+        return ok
 
     def _supplier_result(self, i, score, q, b, f) -> dict:
         p = self.prof
@@ -219,8 +277,10 @@ class IhuzaModel:
             return []
         p = self.prof
         sim = (p.P_buy @ p.P_sup[i].T).toarray().ravel()
-        score = sim + self.weights.get("buyer", 0.1) * np.log1p(p.WB[i]) \
-                    + self.weights.get("bidbuy", 0.02) * np.log1p(p.BB[i])
+        if getattr(p, "P_bcat", None) is not None:
+            sim = sim + self.weights.get("cat", 0.0) * (p.P_bcat @ p.P_cat[i].T).toarray().ravel()
+        score = sim + self.weights.get("buyer", 0.1) * np.log1p(p.WB[i].astype(np.float32)) \
+                    + self.weights.get("bidbuy", 0.02) * np.log1p(p.BB[i].astype(np.float32))
         # buyers with very few tenders have noisy profiles: only suggest them if already known
         n_tenders = self._buyer_sizes()
         score[(n_tenders < self.MIN_BUYER_TENDERS) & (p.WB[i] == 0)] = -np.inf

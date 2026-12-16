@@ -178,7 +178,8 @@ def health():
 @app.get("/version")
 def version():
     m = state["metadata"]
-    test = m["test"]["results"]["Ihuza (text + history)"]["all"]
+    res = m["test"]["results"]
+    test = res[list(res)[-1]]["all"]          # the deployed model is the last row
     return {"model_version": m["model_version"], "built": m["built"], "weights": m["weights"],
             "trained_on": m["trained_on"], "test_2025": test, "data_source": SOURCE}
 

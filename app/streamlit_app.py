@@ -227,13 +227,18 @@ with tab_r:
 1. **Data.** Rwanda's public procurement records (Umucyo, 2018–2025, goods tenders): which
    public body bought what, which firms bid, and which won.
 2. **Profiles.** Each tender becomes a word profile (TF-IDF) of its description, lots and
-   item lines. A supplier's profile is everything it bid on, with wins counting 3×.
-3. **Score.** For a tender, every known supplier gets a score: how well its profile matches
-   the tender, how similar its past *wins* are, plus small bonuses for past work with the
-   same buyer and recent activity. Weights were tuned on 2024 and tested once on 2025.
-4. **Reasons.** Each suggestion comes with a sentence built only from facts in the data
+   item lines, plus the standard product categories (UNSPSC codes) of its items. A
+   supplier's profile is everything it bid on, with wins counting 3×.
+3. **Score.** For a tender, every known supplier gets a score: how well its words and
+   product categories match the tender, how similar its past *wins* are, plus bonuses for
+   past work with the same buyer and recent activity. Weights were tuned on 2024 and tested
+   once on 2025.
+4. **Relevance check.** A supplier is only shown if it matches the request's words *and*
+   has bid on or won something in the same product categories, so a busy firm in another
+   trade cannot appear on its history alone.
+5. **Reasons.** Each suggestion comes with a sentence built only from facts in the data
    (similar past wins, history with this buyer, shared words). Nothing is invented.
-5. **Feedback.** Officers mark suggestions helpful or not; this is stored to improve the
+6. **Feedback.** Officers mark suggestions helpful or not; this is stored to improve the
    next version.
 
 #### Limits

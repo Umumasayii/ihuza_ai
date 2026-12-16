@@ -162,6 +162,14 @@ class Profiles:
     P_buy: sparse.csr_matrix          # buyer profile, L2-normalised
     WB: np.ndarray                    # supplier x buyer, number of past wins (dense, small)
     BB: np.ndarray                    # supplier x buyer, number of past bids
+    # ---- product categories (UNSPSC, from tender_items.csv)
+    cat_ids: np.ndarray | None = None       # columns: 6-digit classes, then 4-digit families
+    n_classes: int = 0                      # first n_classes columns of cat_ids are classes
+    class_family: sparse.csr_matrix | None = None   # class x category column (maps class -> family)
+    K: sparse.csr_matrix | None = None      # class x vocab: word profile of each class (inference)
+    P_cat: sparse.csr_matrix | None = None  # supplier category profile (bids x1 + wins x3)
+    P_bcat: sparse.csr_matrix | None = None # buyer category profile
+    C_ten: sparse.csr_matrix | None = None  # past tender x category (real item codes)
 
 
 def _indicator(rows, cols, w, row_ids, col_ids) -> sparse.csr_matrix:
@@ -202,10 +210,93 @@ def build_profiles(cutoff_year: int = TEST_YEAR - 1) -> Profiles:
     last = np.zeros(len(sid), dtype=int)
     np.maximum.at(last, seen.row, years[seen.col])
 
-    return Profiles(cutoff_year, vec, tid, tb, X, sid, P_sup, P_win, W_win.tocsr(),
+    prof = Profiles(cutoff_year, vec, tid, tb, X, sid, P_sup, P_win, W_win.tocsr(),
                     np.asarray(W_win.sum(1)).ravel().astype(int),
                     np.asarray(W_bid.sum(1)).ravel().astype(int), last,
                     bids_, normalize(B @ X).tocsr(), WB, BB)
+    add_categories(prof, read_table("items"), BID_WEIGHT * W_bid + WIN_WEIGHT * W_win, B)
+    return prof
+
+
+# ---------------------------------------------------------------- product categories
+CAT_TOP = 5            # categories kept when inferring them from a request's words
+K_TERMS = 400          # words kept per class word-profile (keeps the model small)
+KNN = 25               # similar past tenders used to infer a request's categories
+
+
+def _top_per_row(M: sparse.csr_matrix, k: int) -> sparse.csr_matrix:
+    M = M.tocsr()
+    rows, cols, vals = [], [], []
+    for r in range(M.shape[0]):
+        s, e = M.indptr[r], M.indptr[r + 1]
+        if e - s == 0:
+            continue
+        d, ix = M.data[s:e], M.indices[s:e]
+        keep = np.argsort(-d)[:k]
+        rows += [r] * len(keep)
+        cols += ix[keep].tolist()
+        vals += d[keep].tolist()
+    return sparse.csr_matrix((vals, (rows, cols)), shape=M.shape)
+
+
+def tender_categories(prof: Profiles, items: pd.DataFrame, tender_ids) -> sparse.csr_matrix:
+    """Tender x category matrix from real item codes: share of the tender's item lines in each
+    class (6-digit) and family (4-digit), L2-normalised. Tenders without codes get a zero row."""
+    it = items[items.code.str.len() == 8]
+    it = it[it.ocid.isin(set(tender_ids))]
+    col = pd.Index(prof.cat_ids)
+    rows = pd.Index(tender_ids).get_indexer(it.ocid)
+    mats = []
+    for n in (6, 4):
+        c = col.get_indexer(it.code.str[:n])
+        ok = (rows >= 0) & (c >= 0)
+        mats.append(sparse.csr_matrix((np.ones(ok.sum()), (rows[ok], c[ok])),
+                                      shape=(len(tender_ids), len(col))))
+    C = normalize(mats[0], "l1") + normalize(mats[1], "l1")
+    return normalize(C).tocsr()
+
+
+def add_categories(prof: Profiles, items: pd.DataFrame, W_sup, B) -> None:
+    """Category profiles for suppliers and buyers (from the real codes of the tenders they
+    took part in), plus a word profile per class used to infer categories from free text."""
+    it = items[(items.code.str.len() == 8) & items.ocid.isin(set(prof.tender_ids))]
+    classes = np.array(sorted(it.code.str[:6].unique()))
+    families = np.array(sorted(it.code.str[:4].unique()))
+    prof.cat_ids = np.concatenate([classes, families])
+    prof.n_classes = len(classes)
+    fam_col = pd.Index(prof.cat_ids).get_indexer(pd.Series(classes).str[:4])
+    prof.class_family = sparse.csr_matrix(
+        (np.ones(len(classes)), (np.arange(len(classes)), fam_col)),
+        shape=(len(classes), len(prof.cat_ids)))
+
+    C = tender_categories(prof, items, prof.tender_ids)
+    prof.C_ten = C.astype(np.float32)
+    prof.P_cat = normalize(W_sup @ C).tocsr()
+    prof.P_bcat = normalize(B @ C).tocsr()
+
+    # word profile of each class: mean TF-IDF of all item lines with that class
+    Xi = prof.vectorizer.transform(it.t)
+    ci = pd.Index(classes).get_indexer(it.code.str[:6])
+    A = sparse.csr_matrix((np.ones(len(ci)), (ci, np.arange(len(ci)))),
+                          shape=(len(classes), len(ci)))
+    prof.K = normalize(_top_per_row(normalize(A @ Xi), K_TERMS)).astype(np.float32).tocsr()
+
+
+def infer_categories(prof: Profiles, Q: sparse.csr_matrix, top: int = CAT_TOP) -> sparse.csr_matrix:
+    """Category vector of a request, from its words, as the sum of two guesses:
+    1. item words: similarity to each class's word profile, best `top` classes (squared, so a
+       clear winner dominates) plus their families. Best for full tender texts (2024: top
+       family right 89% of the time vs 84%).
+    2. similar past tenders: the real categories of the KNN most similar past tenders.
+       Best for short requests (2024: 51% vs 26%), which rarely use item wording."""
+    S = _top_per_row((Q @ prof.K.T).tocsr(), top)
+    S.data = S.data ** 2
+    S = normalize(S, "l1")
+    full = sparse.hstack([S, sparse.csr_matrix((S.shape[0], len(prof.cat_ids) - prof.n_classes))])
+    by_words = normalize(full + S @ prof.class_family)
+    N = _top_per_row((Q @ prof.X.T).tocsr(), KNN)
+    by_tenders = normalize(N @ prof.C_ten)
+    return normalize(by_words + by_tenders).tocsr()
 
 
 def get_profiles(cutoff_year: int = TEST_YEAR - 1, rebuild: bool = False) -> Profiles:
@@ -239,8 +330,9 @@ def slim(prof: Profiles) -> Profiles:
     if hasattr(p.vectorizer, "stop_words_"):
         p.vectorizer.stop_words_ = None
     p.vectorizer.dtype = np.float32
-    for k in ("X", "P_sup", "P_win", "P_buy"):
-        setattr(p, k, getattr(prof, k).astype(np.float32))
+    for k in ("X", "P_sup", "P_win", "P_buy", "P_cat", "P_bcat", "K", "class_family", "C_ten"):
+        if getattr(prof, k, None) is not None:
+            setattr(p, k, getattr(prof, k).astype(np.float32))
     p.W_win = prof.W_win.astype(np.float32)
     p.WB = prof.WB.astype(np.uint16)
     p.BB = prof.BB.astype(np.uint16)

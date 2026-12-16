@@ -66,3 +66,4 @@ same loop:
 | Buyer reasons quoted places and colours ("rwanda", "nyarugenge", "blue") | Place names and colours added to the same list |
 | Emerging firms (0-3 wins) found less often than average | *New suppliers* view (text match only, active firms with 0-3 wins) |
 | Buttons cut off, "1 past wins" | Wider columns, correct plural |
+| Pharmacies (KIPHARMA) suggested for 'tablet' / computer requests; a fuel company for 'paracetamol'; a rice company in the *New suppliers* view for computers | Model v2: UNSPSC product categories from `tender_items.csv` and a relevance filter (word match + category overlap); 33 regression tests in `tests/test_model_quality.py`. Details: `reports/model_checks.md` |

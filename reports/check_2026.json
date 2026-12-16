@@ -54,93 +54,147 @@
         "n_tenders": 456
       }
     },
-    "Ihuza without history (text similarity only)": {
+    "Ihuza without history (text + categories only)": {
       "all": {
-        "Hit@5": 0.15932203389830507,
-        "Hit@10": 0.23220338983050848,
-        "MRR": 0.10493887872382943,
+        "Hit@5": 0.17203389830508475,
+        "Hit@10": 0.2440677966101695,
+        "MRR": 0.11475978445166603,
         "n_tenders": 1180
       },
       "warm (winner seen before)": {
-        "Hit@5": 0.1828793774319066,
-        "Hit@10": 0.26653696498054474,
-        "MRR": 0.12045513316548516,
+        "Hit@5": 0.19747081712062256,
+        "Hit@10": 0.2801556420233463,
+        "MRR": 0.13172815724996684,
         "n_tenders": 1028
       },
       "woman-led winners": {
-        "Hit@5": 0.1148036253776435,
-        "Hit@10": 0.1782477341389728,
-        "MRR": 0.0806530113046605,
+        "Hit@5": 0.12084592145015106,
+        "Hit@10": 0.18126888217522658,
+        "MRR": 0.09466146644285642,
         "n_tenders": 331
       },
       "emerging winners (0-3 past wins)": {
-        "Hit@5": 0.09210526315789473,
-        "Hit@10": 0.10964912280701754,
-        "MRR": 0.06248871203914445,
+        "Hit@5": 0.09429824561403509,
+        "Hit@10": 0.1074561403508772,
+        "MRR": 0.06628332906620675,
         "n_tenders": 456
       }
     },
-    "Ihuza (text + history)": {
+    "Previous model v1 (no categories)": {
       "all": {
-        "Hit@5": 0.2805084745762712,
-        "Hit@10": 0.34491525423728814,
-        "MRR": 0.18972033306523017,
+        "Hit@5": 0.2796610169491525,
+        "Hit@10": 0.33728813559322035,
+        "MRR": 0.1931973307568248,
         "n_tenders": 1180
       },
       "warm (winner seen before)": {
-        "Hit@5": 0.3219844357976654,
-        "Hit@10": 0.3959143968871595,
-        "MRR": 0.21777236674802683,
+        "Hit@5": 0.321011673151751,
+        "Hit@10": 0.38715953307393,
+        "MRR": 0.22176347304771718,
         "n_tenders": 1028
       },
       "woman-led winners": {
         "Hit@5": 0.23564954682779457,
-        "Hit@10": 0.30513595166163143,
-        "MRR": 0.14739180669822033,
+        "Hit@10": 0.29607250755287007,
+        "MRR": 0.15474070079506141,
         "n_tenders": 331
       },
       "emerging winners (0-3 past wins)": {
-        "Hit@5": 0.07017543859649122,
-        "Hit@10": 0.07894736842105263,
-        "MRR": 0.044849017604041495,
+        "Hit@5": 0.07236842105263158,
+        "Hit@10": 0.07456140350877193,
+        "MRR": 0.05002856720575785,
+        "n_tenders": 456
+      }
+    },
+    "Ihuza v2 (text + categories + history)": {
+      "all": {
+        "Hit@5": 0.2889830508474576,
+        "Hit@10": 0.3601694915254237,
+        "MRR": 0.2000102001340323,
+        "n_tenders": 1180
+      },
+      "warm (winner seen before)": {
+        "Hit@5": 0.3317120622568093,
+        "Hit@10": 0.41342412451361865,
+        "MRR": 0.2295836927608542,
+        "n_tenders": 1028
+      },
+      "woman-led winners": {
+        "Hit@5": 0.2598187311178248,
+        "Hit@10": 0.3202416918429003,
+        "MRR": 0.17730136209385094,
+        "n_tenders": 331
+      },
+      "emerging winners (0-3 past wins)": {
+        "Hit@5": 0.07236842105263158,
+        "Hit@10": 0.08771929824561403,
+        "MRR": 0.04500342133567325,
         "n_tenders": 456
       }
     }
   },
   "demo_candidates": [
     {
-      "ocid": "ocds-ozzobm-000007/G/NCB/2026/2027/0701000000",
-      "buyer": "RWANDA NATIONAL POLICE (RNP)",
-      "title": "ACQUISITION OF DIFFERENT REQUIREMENTS FOR NEW GENERATED FPU",
-      "winner": "NDINDABAHIZIEM Limited",
+      "ocid": "ocds-ozzobm-000007/G/NCB/2025/2026/6100003001",
+      "buyer": "BUTARO LEVEL TWO TEACHING HOSPITAL",
+      "title": "Framework tender for supply of Personal protective equipment (PPEs) in decontamination process",
+      "winner": "MONTANA GENERAL SERVICES Ltd",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000009/G/NCB/2025/2026/0901001017",
-      "buyer": "Rwanda Dairy Development Project Phase 2 (RDDP2)",
-      "title": "Equipment for PCR and ELISA for vet laboratories",
-      "winner": "INTER BUSINESS CO. Ltd",
+      "ocid": "ocds-ozzobm-000004/G/SS/2025/2026/5800003001",
+      "buyer": "KABAYA DISTRICT HOSPITAL",
+      "title": "Tender for Sport and Leisure",
+      "winner": "HAPPY STATIONERY & SUPPLY Ltd",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000009/G/NCB/2025/2026/1412006000",
-      "buyer": "INTEGRATED POLYTECHNIC REGIONAL COLLEGE-IPRC KARONGI",
-      "title": "Supply of Teaching Consumables in Hospitality Management, Option of Food and Beverage under framework Contract",
-      "winner": "VISION FIFTY FIFTY TRADING COMPANY (VFFTC) Ltd",
+      "ocid": "ocds-ozzobm-000002/G/NCB/2026/2027/1605000000",
+      "buyer": "RWANDA BIO-MEDICAL CENTER(RBC)",
+      "title": "Supply of refreshment RBC (Soft drinks, snacks and various accessories",
+      "winner": "HAYTON LTD",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000009/G/NCB/2025/2026/1417000000",
-      "buyer": "UNIVERSITY OF RWANDA",
-      "title": "Supply and installation of software and tools for establishment of modern english lab",
-      "winner": "COMBINAISON LTD",
+      "ocid": "ocds-ozzobm-000005/G/NCB/2026/2027/6600000000",
+      "buyer": "RUHANGO DISTRICT",
+      "title": "Purchase and distribute of cow in Girinka program",
+      "winner": "C.A.J LTD",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000005/G/NCB/2026/2027/4800000000",
-      "buyer": "NYAMAGABE DISTRICT",
-      "title": "Supply and Fix Window and Doors in Classrooms",
-      "winner": "FRANCO'S UNITED CONSTRUCTION Limited",
+      "ocid": "ocds-ozzobm-000005/G/NCB/2025/2026/1500000000",
+      "buyer": "MINISPORTS",
+      "title": "Supply of staff refreshments",
+      "winner": "INYANGE INDUSTRIES LTD",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000005/G/SS/2025/2026/0900001005",
+      "buyer": "NATIONAL STRATEGIC GRAIN RESERVE PROJECT",
+      "title": "Purchase of beans for National Grain Reserve",
+      "winner": "EAST AFRICA EXCHANGE LIMITED",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000005/G/NCB/2025/2026/6700003001",
+      "buyer": "MUHIMA HOSPITAL",
+      "title": "Supply of tires for the vehicles of Hospital",
+      "winner": "SOCIETE RWANDAISE DES PNEUMATIQUES BANDAG LTD",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000005/G/NCB/2026/2027/2500000000",
+      "buyer": "MINEMA",
+      "title": "Supply of bed kits and kitchen sets",
+      "winner": "TWO MFR Ltd",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000001/G/NCB/2026/2027/1603000000",
+      "buyer": "NEURO PSYCHIATRIC HOSPITAL OF NDERA (HNN)",
+      "title": "Frame work contract for Provision of hygiene products, consumables, and laundry detergents",
+      "winner": "EVER CLEAN GROUP Ltd",
       "rank": 1.0
     },
     {
@@ -151,17 +205,31 @@
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000003/G/NCB/2026/2027/1601000000",
-      "buyer": "CENTRAL UNIVERSITY HOSPITAL OF KIGALI (CHUK)",
-      "title": "Framework Agreement for Supply of natural mineral water.",
-      "winner": "INYANGE INDUSTRIES LTD",
+      "ocid": "ocds-ozzobm-000001/G/NCB/2026/2027/1300000003",
+      "buyer": "ADR OPERATIONALIZATION PROJECT",
+      "title": "Provision of smartphones to Abunzi commuttees",
+      "winner": "PROGRESSIVE BUILDERS Ltd",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000006/G/SS/2025/2026/0900001005",
-      "buyer": "NATIONAL STRATEGIC GRAIN RESERVE PROJECT",
-      "title": "Purchase of Maize for National Grain Reserve",
-      "winner": "EAST AFRICA EXCHANGE LIMITED",
+      "ocid": "ocds-ozzobm-000001/G/NCB/2026/2027/1202000000",
+      "buyer": "National Institute of Statistics of Rwanda (NISR)",
+      "title": "Supply of Office Stationeries and Field Work materials",
+      "winner": "PEREGRINE SERVICES",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000002/G/NCB/2025/2026/4700003001",
+      "buyer": "KABUTARE HOSPITAL",
+      "title": "Purchase Stationery and Printing Consumables including staff badges and photoes and IRS Activities",
+      "winner": "UPDATE FULL INVESTMENT LTD",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000006/G/NCB/2025/2026/0901001016",
+      "buyer": "The Second Sustainable Agricultural Intensification and Food Security Project (SAIP II)",
+      "title": "Purchase of SAIP II Motorcycles (readvertisement)",
+      "winner": "SPEAR MOTORS AND SOUND Ltd",
       "rank": 1.0
     },
     {
@@ -172,115 +240,73 @@
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000002/G/NCB/2026/2027/5600003001",
-      "buyer": "GISENYI DISTRICT HOSPITAL",
-      "title": "Purchase of tires for vehicles and motorcycles",
-      "winner": "SOCIETE RWANDAISE DES PNEUMATIQUES BANDAG LTD",
+      "ocid": "ocds-ozzobm-000006/G/SS/2025/2026/2315000000",
+      "buyer": "RWANDA BROADCASTING AGENCY",
+      "title": "Supply of artistic material for TV content (Local TV content City Maid)",
+      "winner": "ZACU ENTERTAINMENT Ltd",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000006/G/NCB/2025/2026/6400003002",
-      "buyer": "KINIHIRA PROVINCIAL HOSPITAL",
-      "title": "PURCHASE OF ELECTRICITY UNDER FRAMEWORK AGREEMENT",
-      "winner": "FUTURE DYNAMIC INNOVATIONS (FDI) LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000002/G/NRT/2025/2026/0300000000",
-      "buyer": "CHAMBER OF DEPUTIES",
-      "title": "Supply of Fuel Chamber of Deputies and generator",
-      "winner": "SOCIETE PETROLIERE LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000016/G/NCB/2025/2026/1602000000",
-      "buyer": "UNIVERSITY TEACHING HOSPITAL OF BUTARE (CHUB)",
-      "title": "Supply of Electrical materials",
-      "winner": "ELEMAC Ltd",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000001/G/SS/2026/2027/1903000000",
-      "buyer": "RWANDA INFORMATION SOCIETY AUTHORITY (RISA)",
-      "title": "Framwork for the Supply of Beverages to RISA Staff",
-      "winner": "INYANGE INDUSTRIES LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000001/G/SS/2026/2027/1800000000",
-      "buyer": "Ministry of Infrastructure (MININFRA)",
-      "title": "Tender for supply of Inyange products",
-      "winner": "INYANGE INDUSTRIES LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000001/G/NRT/2026/2027/1903000000",
-      "buyer": "RWANDA INFORMATION SOCIETY AUTHORITY (RISA)",
-      "title": "Framework agreement (Centralized) for Laptop Purchase For higher education students in Rwanda",
-      "winner": "DIMENSION TECHNOLIGIES SYSTEM < D T S> LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000001/G/RFQ/2025/2026/1600000000",
-      "buyer": "MINISANTE",
-      "title": "Supply of tires for MOH vehicles",
-      "winner": "SOCIETE RWANDAISE DES PNEUMATIQUES BANDAG LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000007/G/NCB/2025/2026/6100003001",
-      "buyer": "BUTARO LEVEL TWO TEACHING HOSPITAL",
-      "title": "Framework tender for supply of Personal protective equipment (PPEs) in decontamination process",
-      "winner": "MONTANA GENERAL SERVICES Ltd",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000005/G/NCB/2025/2026/4700003001",
-      "buyer": "KABUTARE HOSPITAL",
-      "title": "Purchase of Fuel for vehicles, motocycled and generators",
-      "winner": "SOCIETE PETROLIERE LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000005/G/NRT/2025/2026/8000000000",
-      "buyer": "RWANDA SOCIAL SECURITY BOARD( RSSB)",
-      "title": "Supply of tires for RSSB new Pick-ups Minibus and the two Volkswagen vehicles under annual framework contract",
-      "winner": "SOCIETE RWANDAISE DES PNEUMATIQUES BANDAG LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000003/G/NCB/2025/2026/0829000000",
-      "buyer": "OFFICE OF THE GOVERNMENT SPOKESPERSON(OGS)",
-      "title": "Supply of Inyange products and beverages",
-      "winner": "INYANGE INDUSTRIES LTD",
-      "rank": 1.0
-    },
-    {
-      "ocid": "ocds-ozzobm-000003/G/NCB/2025/2026/4300003001",
-      "buyer": "GAHINI HOSPITAL",
-      "title": "PROVISION OF ELECTRICITY SUPPLY",
+      "ocid": "ocds-ozzobm-000015/G/NCB/2025/2026/5800000000",
+      "buyer": "NGORORERO DISTRICT",
+      "title": "Supply of electricity to the district under framework agreement",
       "winner": "ASI-ENERGY Ltd",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000004/G/NCB/2026/2027/4800000000",
-      "buyer": "NYAMAGABE DISTRICT",
-      "title": "Provision of certificates to adults trained in Nyamabe District",
-      "winner": "DM DESIGN AND MEDIA ON TIME Ltd",
+      "ocid": "ocds-ozzobm-000001/G/SS/2025/2026/2306570000",
+      "buyer": "NATIONAL COMMISION FOR DEMOBILISATIO AND REINTEGRATION (NCDR)",
+      "title": "Supply of staff refreshment",
+      "winner": "INYANGE INDUSTRIES LTD",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000004/G/NCB/2025/2026/5500003001",
-      "buyer": "SHYIRA DISTRICT HOSPITAL",
-      "title": "Supply of uniforms for Shyira Hospital Staff and sewing of gowns and other clothes needed in the Hospital",
-      "winner": "LU SUPPLY COMPANY LTD",
+      "ocid": "ocds-ozzobm-000003/G/ICB/2025/2026/0701000000",
+      "buyer": "RWANDA NATIONAL POLICE (RNP)",
+      "title": "SUPPLY OF FUEL FOR FPU TRAINING ON FRAMEWORK AGREEMENT",
+      "winner": "SOCIETE PETROLIERE LTD",
       "rank": 1.0
     },
     {
-      "ocid": "ocds-ozzobm-000009/G/NCB/2025/2026/6400003002",
-      "buyer": "KINIHIRA PROVINCIAL HOSPITAL",
-      "title": "Re-Advertising supply of medical oxygen",
-      "winner": "DEPOT PHARMACEUTIQUE ET MATERIEL MEDICAL KALISIMBI LTD",
+      "ocid": "ocds-ozzobm-000002/G/NCB/2026/2027/1402000000",
+      "buyer": "HIGHER EDUCATION COUNCIL (HEC)",
+      "title": "FRAMEWORK CONTRACT TO SUPPLY BEVERAGES",
+      "winner": "UNICA Ltd",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000004/G/NCB/2025/2026/1800000000",
+      "buyer": "Ministry of Infrastructure (MININFRA)",
+      "title": "Provision of hotel and restaurant services, conference rooms and outside catering for MININFRA",
+      "winner": "URBAN PARK SUITES LTD",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000007/G/NCB/2025/2026/1804000000",
+      "buyer": "Rwanda Housing Authority (RHA)",
+      "title": "Supply of Fuel under framework agreement (re advert)",
+      "winner": "SOCIETE PETROLIERE LTD",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000003/G/NCB/2025/2026/1200001000",
+      "buyer": "SPIU MINECOFIN",
+      "title": "Tender for Acquisition of upgraded infrastructure and Software Licenses for UMUCYO",
+      "winner": "DIMENSION TECHNOLIGIES SYSTEM < D T S> LTD",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000005/G/NCB/2025/2026/2201000000",
+      "buyer": "RWANDA ENVIRONMENT MANAGEMENT AUTHORITY (REMA)",
+      "title": "Supply of Electric Vehicle",
+      "winner": "AKAGERA BUSINESS GROUP LTD",
+      "rank": 1.0
+    },
+    {
+      "ocid": "ocds-ozzobm-000020/G/NCB/2025/2026/1203000000",
+      "buyer": "RWANDA REVENUE AUTHORITY(RRA)",
+      "title": "Provision of DNS Firewall (Infoblox) license renewal to RRA (Framework Contract)",
+      "winner": "SYMPHONY RWANDA Ltd",
       "rank": 1.0
     }
   ]

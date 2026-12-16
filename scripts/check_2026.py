@@ -21,6 +21,10 @@ from ihuza.evaluate import metrics_from_ranks, pair_ranks  # noqa: E402
 from ihuza.load import clean_text  # noqa: E402
 from ihuza.rank import combine, tender_features  # noqa: E402
 
+MAIN = "Ihuza v2 (text + categories + history)"
+V1_WEIGHTS = {"text": 1.0, "winsim": 0.5, "buyer": 0.05, "bidbuy": 0.02, "pop": 0.05,
+              "recent": 0.3}
+
 MODEL = ROOT / "artifacts" / "ihuza_model.joblib"
 DB = ROOT / "artifacts" / "ihuza.db"
 OUT_MD = ROOT / "reports" / "check_2026.md"
@@ -52,9 +56,10 @@ def main():
     methods = {
         "Popularity (most past wins)": {"pop": 1.0},
         "Incumbent (past wins with this buyer, then popularity)": {"buyer": 1.0, "pop": 0.01},
-        "Ihuza without history (text similarity only)":
-            {k: v for k, v in w.items() if k in ("text", "winsim")},
-        "Ihuza (text + history)": w,
+        "Ihuza without history (text + categories only)":
+            {k: v for k, v in w.items() if k in ("text", "winsim", "cat")},
+        "Previous model v1 (no categories)": V1_WEIGHTS,
+        MAIN: w,
     }
     results, ihuza_ranks = {}, None
     for name, wt in methods.items():
@@ -66,7 +71,7 @@ def main():
                          "woman-led winners": metrics_from_ranks(r, pairs, pairs.woman_led),
                          "emerging winners (0-3 past wins)":
                              metrics_from_ranks(r, pairs, pairs.emerging)}
-        if name == "Ihuza (text + history)":
+        if name == MAIN:
             ihuza_ranks = r
     cold = 1 - len(set(pairs.t[pairs.s >= 0])) / len(op)
 
@@ -101,14 +106,14 @@ def main():
     lines += ["", "Hit@5 by group:", "",
               "| Group | Tenders | " + " | ".join(methods) + " |",
               "|---|---|" + "---|" * len(methods)]
-    for g in results["Ihuza (text + history)"]:
-        lines.append(f"| {g} | {results['Ihuza (text + history)'][g]['n_tenders']:,} | " +
+    for g in results[MAIN]:
+        lines.append(f"| {g} | {results[MAIN][g]['n_tenders']:,} | " +
                      " | ".join(pct(results[n][g]["Hit@5"]) for n in methods) + " |")
     lines += ["", "2026 is a partial year: some tenders are still being awarded.", "",
               "Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, "
               "CC BY-NC-SA 4.0."]
     OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    a = results["Ihuza (text + history)"]["all"]
+    a = results[MAIN]["all"]
     print(f"2026: {len(op)} tenders, cold start {pct(cold)}")
     for n, r in results.items():
         print(f"  {n:60s} Hit@5 {pct(r['all']['Hit@5'])}  MRR {r['all']['MRR']:.3f}")

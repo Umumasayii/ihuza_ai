@@ -20,9 +20,11 @@ HIGHLIGHT, MUTED = "#257de0", "#b3b3b3"
 SHORT = {
     "Popularity (most past wins)": "Popularity",
     "Incumbent (past wins with this buyer, then popularity)": "Incumbent",
-    "Ihuza without history (text similarity only)": "Ihuza, text only",
-    "Ihuza (text + history)": "Ihuza",
+    "Ihuza without history (text + categories only)": "Ihuza, no history",
+    "Previous model v1 (no categories)": "Ihuza v1",
+    "Ihuza v2 (text + categories + history)": "Ihuza v2",
 }
+MAIN = "Ihuza v2 (text + categories + history)"
 
 
 def pct(x):
@@ -33,7 +35,7 @@ def figure(results: dict) -> None:
     names = list(results)
     vals = [results[n]["all"]["Hit@5"] for n in names]
     labels = [SHORT.get(n, n) for n in names]
-    colors = [HIGHLIGHT if n == "Ihuza (text + history)" else MUTED for n in names]
+    colors = [HIGHLIGHT if n == MAIN else MUTED for n in names]
     fig, ax = plt.subplots(figsize=(7, 2.8), dpi=150)
     y = range(len(names))[::-1]
     ax.barh(list(y), vals, height=0.55, color=colors, edgecolor="white", linewidth=2)
@@ -57,14 +59,26 @@ def figure(results: dict) -> None:
     plt.close(fig)
 
 
+def table_rows(res: dict) -> list[str]:
+    out = []
+    for n, r in res.items():
+        a = r["all"]
+        b = "**" if n == MAIN else ""
+        off = a.get("off_category@5")
+        off = pct(off) if off is not None else "-"
+        out.append(f"| {b}{n}{b} | {b}{pct(a['Hit@5'])}{b} | {b}{pct(a['Hit@10'])}{b} | "
+                   f"{b}{a['MRR']:.3f}{b} | {off} |")
+    return out
+
+
 def main():
     m = json.loads(META.read_text(encoding="utf-8"))
     res = m["test"]["results"]
     figure(res)
     groups = list(next(iter(res.values())))
-    ih = res["Ihuza (text + history)"]["all"]
+    ih = res[MAIN]["all"]
     n_test = ih["n_tenders"]
-    cold = 1 - res["Ihuza (text + history)"]["warm (winner seen before)"]["n_tenders"] / n_test
+    cold = 1 - res[MAIN]["warm (winner seen before)"]["n_tenders"] / n_test
     x_pop = ih["Hit@5"] / res["Popularity (most past wins)"]["all"]["Hit@5"]
     x_inc = ih["Hit@5"] / res["Incumbent (past wins with this buyer, then popularity)"]["all"]["Hit@5"]
     L = ["# Results: does Ihuza rank the real winners better than simple baselines?", "",
@@ -82,12 +96,27 @@ def main():
          "denominator and count as misses for every method.".replace("12%", f"{cold:.0%}"), "",
          f"Tuned weights: `{m['weights']}`", "",
          f"## Main table (2025 test, all {n_test:,} tenders)", "",
-         "| Method | Hit@5 | Hit@10 | MRR |", "|---|---:|---:|---:|"]
-    for n, r in res.items():
-        a = r["all"]
-        b = "**" if n == "Ihuza (text + history)" else ""
-        L.append(f"| {b}{n}{b} | {b}{pct(a['Hit@5'])}{b} | {b}{pct(a['Hit@10'])}{b} | "
-                 f"{b}{a['MRR']:.3f}{b} |")
+         "| Method | Hit@5 | Hit@10 | MRR | Off-category in top 5 |",
+         "|---|---:|---:|---:|---:|"]
+    L += table_rows(res)
+    rs = m["test"].get("results_short_request")
+    if rs:
+        L += ["", "## Short requests (first line of the tender only, like a person types)", "",
+              "| Method | Hit@5 | Hit@10 | MRR | Off-category in top 5 |",
+              "|---|---:|---:|---:|---:|"]
+        L += table_rows(rs)
+    rf = m.get("relevance_filter")
+    if rf:
+        av, keep = rf["app_view_2025"], rf["winners_kept"]
+        L += ["", "## What the app shows (after the relevance filter)", "",
+              "The app hides suppliers with no word match or no past bid/win in the request's "
+              "product categories (UNSPSC families). Hold-out ranks above are computed "
+              "without the filter.", "",
+              "| Request | Hit@5 | Off-category in top 5 | Suppliers shown (of 5) | "
+              "Known winners passing the filter |", "|---|---:|---:|---:|---:|"]
+        for k in ("full", "short"):
+            L.append(f"| {k} | {pct(av[k]['Hit@5'])} | {pct(av[k]['off_category@5'])} | "
+                     f"{av[k]['avg_shown']:.2f} | {pct(keep[k])} |")
     L += ["", f"![Hit@5 by method]({FIG.name})", "",
           "With about 4,400 candidate suppliers, picking 5 at random would find the winner "
           "about 0.1% of the time.", "",

@@ -197,13 +197,13 @@ def build():
     by = pd.read_parquet(PROC / "buyers.parquet")
     sp = pd.read_parquet(PROC / "split.parquet")
     res = META["test"]["results"]
-    ih = res["Ihuza (text + history)"]["all"]
+    ih = res["Ihuza v2 (text + categories + history)"]["all"]
     pop = res["Popularity (most past wins)"]["all"]
     inc = res["Incumbent (past wins with this buyer, then popularity)"]["all"]
-    txt = res["Ihuza without history (text similarity only)"]["all"]
+    txt = res["Ihuza without history (text + categories only)"]["all"]
     sb = META["test"]["supplier_to_buyer"]
     n_test = ih["n_tenders"]
-    warm = res["Ihuza (text + history)"]["warm (winner seen before)"]["n_tenders"]
+    warm = res["Ihuza v2 (text + categories + history)"]["warm (winner seen before)"]["n_tenders"]
     cold = 1 - warm / n_test
     nb = t.ocid.map(b.groupby("ocid").size()).fillna(0)
     nw = t.ocid.map(w.groupby("ocid").size()).fillna(0)
@@ -243,7 +243,7 @@ def build():
                 f"A popularity rule gets {pct(pop['Hit@5'])} and the \"usual winners of this "
                 f"buyer\" rule gets {pct(inc['Hit@5'])}." + (
                 f" On {c26['n_tenders']:,} unseen 2026 tenders it is "
-                f"{pct(c26['results']['Ihuza (text + history)']['all']['Hit@5'])}." if c26 else "") +
+                f"{pct(c26['results']['Ihuza v2 (text + categories + history)']['all']['Hit@5'])}." if c26 else "") +
                 f" Every suggestion comes with a one-line "
                 f"reason built only from facts in the data.", "box"),
               table([["What was built", "Status"],
@@ -390,7 +390,7 @@ def build():
                     [2.4 * cm, 11.6 * cm, 3 * cm]),
               P(f"<b>Tuning.</b> Weights were chosen by grid search over 1,200 combinations, "
                 f"maximising MRR on <b>2024</b> tenders using only 2018–2023 history "
-                f"(2024 MRR {META['tuning']['metrics']['MRR']:.3f}). The 2025 test was then run "
+                f"(2024 MRR {META['tuning']['metrics']['full']['MRR']:.3f}). The 2025 test was then run "
                 f"<b>once</b>, using 2018–2024 history. The deployed model uses all history "
                 f"(2018–2025) with the same weights."),
               P("Step 3: one-line reasons", "h2"),
@@ -450,14 +450,15 @@ def build():
             P("2026 is a partial year; some tenders are still being awarded.", "small")])]
     else:
         check26 = []
-    groups = list(res["Ihuza (text + history)"])
+    groups = list(res["Ihuza v2 (text + categories + history)"])
     short = {"Popularity (most past wins)": "Popularity",
              "Incumbent (past wins with this buyer, then popularity)": "Incumbent",
-             "Ihuza without history (text similarity only)": "Ihuza text only",
-             "Ihuza (text + history)": "Ihuza"}
+             "Ihuza without history (text + categories only)": "Ihuza, no history",
+             "Previous model v1 (no categories)": "Ihuza v1",
+             "Ihuza v2 (text + categories + history)": "Ihuza"}
     rows = [["Group", "Tenders"] + [short[n] for n in res]]
     for g in groups:
-        rows.append([g, f"{res['Ihuza (text + history)'][g]['n_tenders']:,}"] +
+        rows.append([g, f"{res['Ihuza v2 (text + categories + history)'][g]['n_tenders']:,}"] +
                     [pct(res[n][g]["Hit@5"]) for n in res])
     story += [table(rows, [5.4 * cm, 1.8 * cm, 2.3 * cm, 2.3 * cm, 2.8 * cm, 2.4 * cm]),
               P("A group row counts a hit only if a winner from that group is in the top 5.",

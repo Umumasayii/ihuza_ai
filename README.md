@@ -6,7 +6,7 @@ Built for the Government of Rwanda "AI for Public Good Challenge", use case #13 
 
 > The AI only suggests; a person decides.
 
-**Status:** model, evaluation, API, dashboard and 27 tests working; Docker deployment ready (see [docs/deployment.md](docs/deployment.md)); demo script and user-testing plan in [docs/](docs/).
+**Status:** model v2, evaluation, API, dashboard and 60 tests working; Docker deployment ready (see [docs/deployment.md](docs/deployment.md)); demo script and user-testing plan in [docs/](docs/).
 Full write-up: [reports/Ihuza_ai_Project_Report.pdf](reports/Ihuza_ai_Project_Report.pdf).
 
 ## Data
@@ -18,8 +18,8 @@ Put the bulk file `rwanda_bulk_full.csv.tar.gz` in `data/raw/`, then:
 ```powershell
 pip install -r requirements.txt
 pip install -e .               # installs the ihuza package from src/
-python scripts/build_data.py   # raw CSVs -> data/processed/*.parquet + reports/data_summary.md (~1 min)
-python scripts/train_model.py  # tune on 2024, test on 2025, save artifacts/ + reports/results.md (~4 min)
+python scripts/build_data.py   # raw CSVs -> data/processed/*.parquet + reports/data_summary.md (~4 min)
+python scripts/train_model.py  # tune on 2024, test on 2025, save artifacts/ + reports/results.md (~11 min)
 python scripts/build_db.py     # SQLite: suppliers, buyers, unseen 2026 tenders, feedback (~40 s)
 python scripts/check_2026.py   # deployed model on unseen 2026 tenders -> reports/check_2026.md
 python scripts/make_report_pdf.py   # -> reports/Ihuza_ai_Project_Report.pdf
@@ -47,7 +47,7 @@ $env:IHUZA_API_URL = "http://127.0.0.1:8000"; streamlit run app/streamlit_app.py
 
 ```powershell
 uvicorn api.main:app --reload      # then open http://127.0.0.1:8000/docs
-python -m pytest -q                # 27 functional and edge-case tests
+python -m pytest -q                # 60 tests: API, edge cases, wrong-trade suggestions
 ```
 
 | Endpoint | What it does |
@@ -70,11 +70,17 @@ POST /match/tender
 The API is a local demo service. A public deployment would also need TLS, authentication
 and rate limits. It only loads its own model file: never load `.joblib` files from unknown sources.
 
-Results (2025 hold-out, 1,584 goods tenders): Ihuza puts the real winner in its top 5 for
-34% of tenders, against 6% for a popularity baseline and 13% for "past winners with this
-buyer". On 1,180 goods tenders from 2026 that the deployed model has never seen, it is 28%
-against 5% and 12% ([reports/check_2026.md](reports/check_2026.md)). Details in
+Results (2025 hold-out, 1,584 goods tenders, model v2): Ihuza puts the real winner in its top 5
+for 33% of tenders from the full tender text and 28% from a short request, against 6% for a
+popularity baseline and 13% for "past winners with this buyer". On 1,180 goods tenders from
+2026 that the deployed model has never seen, it is 29% against 5% and 12%
+([reports/check_2026.md](reports/check_2026.md)). Details in
 [reports/results.md](reports/results.md).
+
+v2 adds product categories (UNSPSC codes from `tender_items.csv`) and a relevance filter, so a
+busy supplier from another trade can no longer appear on its history alone (v1 suggested
+pharmacies for 'tablet'). Errors found, fixes and trade-offs:
+[reports/model_checks.md](reports/model_checks.md).
 
 Scope: goods tenders, 2018-2025 (train 2018-2024, test 2025). Tables and known data issues
 are described in [docs/data_dictionary.md](docs/data_dictionary.md); quick statistics in

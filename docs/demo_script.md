@@ -35,19 +35,21 @@ real 2026 winner (see `reports/check_2026.md`).
 **1:15-1:35 · Supplier → buyers** (tab 2)
 - Search **`LU SUPPLY`**, click **Find buyers**.
 > "The other direction: for a supplier, which public buyers buy what it sells. Here, a
-> woman-led firm, and one buyer it has bid on 21 times without winning yet."
+> woman-led firm: Rwanda Correctional Services buys its steel, iron and construction goods,
+> and it has won 15 of its tenders. Each line says why."
 
 **1:35-2:00 · Proof** (tab 3, *Results*)
 > "Does it work? We tuned on 2024 and tested once on 2025: the real winner is in Ihuza's
-> top five for 34% of tenders, out of 4,400 suppliers. Popularity gets 6%, and 'this
-> buyer's usual winners' gets 13%. On 2026 tenders, never seen, it is 28% against 12%.
-> It runs as a FastAPI service with a database and 27 tests, in one Docker container
-> online. Thank you."
+> top five for 33% of tenders, out of 4,400 suppliers. Popularity gets 6%, and 'this
+> buyer's usual winners' gets 13%. On 2026 tenders, never seen, it is 29% against 12%.
+> User testing showed a pharmacy suggested for 'tablet', so version 2 adds product
+> categories and a relevance check. It runs as a FastAPI service with a database and
+> 60 tests, in one Docker container online. Thank you."
 
 ## Likely questions (short answers)
 | Question | Answer |
 |---|---|
-| Why only 34%? | One tender, ~4,400 possible firms; random picking gets 0.1%. 12% of tenders are won by firms never seen before, which no history-based method can find. |
+| Why only 33%? | One tender, ~4,400 possible firms; random picking gets 0.1%. 12% of tenders are won by firms never seen before, which no history-based method can find. |
 | How is it explained? | Template sentences from data facts only: similar past wins, history with the buyer, shared words. Nothing is generated. |
 | Personal data? | Contact names, emails and phones are never read. The API rejects unknown fields. |
 | Bias? | Measured: emerging firms are found less often, so the *New suppliers* view exists; woman-led results are reported separately. |
