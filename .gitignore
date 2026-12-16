@@ -1,0 +1,15 @@
+# Raw and processed data: CC BY-NC-SA 4.0, never commit
+data/raw/
+data/processed/
+*.tar.gz
+*.parquet
+*.joblib
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.streamlit/secrets.toml
+.env

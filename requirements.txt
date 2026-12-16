@@ -1,0 +1,6 @@
+pandas>=2.1
+pyarrow>=14
+scikit-learn>=1.4
+rapidfuzz>=3.6
+streamlit>=1.30
+joblib>=1.3
