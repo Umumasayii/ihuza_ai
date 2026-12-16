@@ -16,9 +16,11 @@ Put the bulk file `rwanda_bulk_full.csv.tar.gz` in `data/raw/`, then:
 
 ```powershell
 pip install -r requirements.txt
-$env:PYTHONPATH = "src"
-python -m ihuza.load       # extracts needed CSVs, writes data/processed/*.parquet (~35 s)
-python -m ihuza.profiles   # builds TF-IDF buyer/supplier profiles (~40 s)
+python scripts/build_data.py   # raw CSVs -> data/processed/*.parquet + reports/data_summary.md (~1 min)
 ```
+
+Scope: goods tenders, 2018-2025 (train 2018-2024, test 2025). Tables and known data issues
+are described in [docs/data_dictionary.md](docs/data_dictionary.md); quick statistics in
+[reports/data_summary.md](reports/data_summary.md).
 
 Contact names, emails and phone numbers in the source are never read.

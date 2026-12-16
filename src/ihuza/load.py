@@ -1,14 +1,15 @@
-"""Read the Umucyo OCDS bulk CSVs, join them on `main_ocid`, save clean parquet.
+"""Read the Umucyo OCDS bulk CSVs, keep goods tenders 2018-2025, save clean parquet.
 
 Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0.
 
 Outputs (data/processed/):
-    tenders.parquet    one row per tender (ocid): buyer, category, dates, text
-    bids.parquet       (ocid, supplier_id) for every firm that bid
-    awards.parquet     (ocid, supplier_id) for every firm that won  -> labels
-    suppliers.parquet  one row per firm: name, district, woman-led flag
+    tenders.parquet   ocid, year, buyer_id, buyer_name, text
+    winners.parquet   ocid, supplier_id, name          (one row per tender-winner pair)
+    bidders.parquet   ocid, supplier_id, name          (one row per tender-bidder pair)
+    split.parquet     ocid, set                        (train = year <= 2024, test = 2025 with a winner)
 
-Run:  python -m ihuza.load      (from src/, or with PYTHONPATH=src)
+`name` is the raw supplier name, kept so profiles.py can build the supplier table.
+Run the whole data phase with:  python scripts/build_data.py
 """
 from __future__ import annotations
 
@@ -23,11 +24,14 @@ RAW = ROOT / "data" / "raw"
 CSV_DIR = RAW / "full"
 OUT = ROOT / "data" / "processed"
 
-YEARS = range(2022, 2026)  # 2022-2025 inclusive; train <= 2024, test 2025
-MAX_ITEMS_PER_TENDER = 150  # cap unique item lines per tender, keeps text small
+CATEGORY = "goods"
+YEARS = range(2018, 2026)     # 2018-2025; 2026 is incomplete
+TEST_YEAR = 2025              # train = years before, test = this year
 
-NEEDED = ["main.csv", "tender_items.csv", "tender_tenderers.csv",
-          "awards_suppliers.csv", "parties.csv", "parties_details_classifications.csv"]
+MAX_ITEMS_PER_TENDER = 150   # cap unique item lines per tender, keeps text small
+
+NEEDED = ["main.csv", "awards_suppliers.csv", "tender_tenderers.csv", "tender_lots.csv",
+          "tender_items.csv", "parties_details_classifications.csv"]
 
 
 def ensure_extracted() -> None:
@@ -42,139 +46,108 @@ def ensure_extracted() -> None:
         tar.extractall(RAW, members=members, filter="data")
 
 
-_CODE = re.compile(r"\(\d{6,}\)")          # "(10171803)" UNSPSC codes in text
-_JUNK = re.compile(r"[^0-9a-zA-ZÀ-ɏ\s\-/&]")
+# ---------------------------------------------------------------- text cleaning
+# tender reference codes, e.g. "000001/C/NCB/2017/2018" or "000004/G/NCB/2021/2022/MINICOM"
+_REF = re.compile(r"\b\d{3,}/[a-z]{1,3}/[a-z]{2,4}/\d{4}/\d{4}(/[^\s,;]+)?", re.I)
+# "LOT14", "Lot 2", "lot ii:", "LOT N° 3"
+_LOT = re.compile(r"\blot\s*(no\.?|n°|number)?\s*(\d+|[ivx]{1,4}\b)\s*:?", re.I)
 _SPACE = re.compile(r"\s+")
+# placeholder descriptions seen in the data ("WWWWWWWW", "gggggg", "na", ...)
+_PLACEHOLDER = re.compile(r"^(.)\1{2,}$|^(na|n/a|none|test|nil|-+|\.+|x+)$")
 
 
-def clean_text(s: str) -> str:
+def clean_text(s) -> str:
     if not isinstance(s, str):
         return ""
-    s = _CODE.sub(" ", s)
-    s = _JUNK.sub(" ", s)
-    return _SPACE.sub(" ", s).strip().lower()
+    s = _REF.sub(" ", s)
+    s = _LOT.sub(" ", s)
+    s = _SPACE.sub(" ", s).strip().lower()
+    return "" if _PLACEHOLDER.match(s) else s
 
 
-def load_tenders() -> pd.DataFrame:
-    cols = ["ocid", "buyer_id", "buyer_name", "tender_mainProcurementCategory",
-            "tender_procurementMethod", "tender_status", "tender_description",
-            "tender_tenderPeriod_startDate", "date", "tender_numberOfTenderers"]
-    m = pd.read_csv(CSV_DIR / "main.csv", usecols=cols, low_memory=False)
-    start = pd.to_datetime(m.tender_tenderPeriod_startDate, errors="coerce", utc=True)
-    release = pd.to_datetime(m.date, errors="coerce", utc=True)
-    m["start_date"] = start.fillna(release).dt.tz_localize(None)
-    m["year"] = m.start_date.dt.year
-    m = m[m.year.isin(YEARS)].copy()
-    m = m.rename(columns={
-        "tender_mainProcurementCategory": "category",
-        "tender_procurementMethod": "method",
-        "tender_status": "status",
-        "tender_description": "description",
-        "tender_numberOfTenderers": "n_tenderers_reported",
-    }).drop(columns=["tender_tenderPeriod_startDate", "date"])
-    m["buyer_name"] = m.buyer_name.str.replace(_SPACE, " ", regex=True).str.strip()
-    return m
-
-
-def load_items(ocids: set[str]) -> pd.DataFrame:
-    """Aggregate item lines per tender: text + UNSPSC families. Read in chunks (file is ~650 MB)."""
+# ---------------------------------------------------------------- loaders
+def load_item_lines(ocids: set[str]) -> pd.DataFrame:
+    """One row per unique (tender, item line). tender_items.csv is ~650 MB, so read in chunks.
+    `description` is empty for older tenders; `unit_name` then holds the UNSPSC commodity title."""
     parts = []
     reader = pd.read_csv(CSV_DIR / "tender_items.csv",
-                         usecols=["main_ocid", "description", "unit_name", "classification_id"],
+                         usecols=["main_ocid", "description", "unit_name"],
                          dtype=str, chunksize=500_000, encoding_errors="replace")
     for ch in reader:
         ch = ch[ch.main_ocid.isin(ocids)]
         if not ch.empty:
             parts.append(ch)
     it = pd.concat(parts, ignore_index=True)
-    # description is empty for older tenders; unit_name then holds the UNSPSC commodity title
-    it["text"] = it.description.fillna(it.unit_name).map(clean_text)
-    it = it[(it.text.str.len() > 2) & (it.text != "works items")]
-    # UNSPSC family = first 4 digits of an 8-digit commodity code
-    code = it.classification_id.fillna("")
-    it["family"] = code.where(code.str.fullmatch(r"\d{8}")).str[:4]
-    it["commodity"] = it.unit_name.where(code.str.fullmatch(r"\d{8}"))
-
-    it = it.drop_duplicates(["main_ocid", "text"])
-    text = (it.groupby("main_ocid").text
-              .agg(lambda s: " | ".join(s.head(MAX_ITEMS_PER_TENDER))).rename("item_text"))
-    n_items = it.groupby("main_ocid").size().rename("n_items")
-    fam = it.dropna(subset=["family"])
-    families = fam.groupby("main_ocid").family.agg(lambda s: sorted(set(s))).rename("families")
-    top_family = fam.groupby("main_ocid").family.agg(lambda s: s.mode().iat[0]).rename("top_family")
-    out = pd.concat([text, n_items, families, top_family], axis=1)
-    out.index.name = "ocid"
-    # readable family names: most common commodity title seen in that family
-    fam_names = (fam.dropna(subset=["commodity"]).groupby("family").commodity
-                    .agg(lambda s: s.mode().iat[0]))
-    return out.reset_index(), fam_names.rename("family_name").reset_index()
+    it["t"] = it.description.fillna(it.unit_name).map(clean_text)
+    it = it[(it.t.str.len() > 2) & (it.t != "works items")].drop_duplicates(["main_ocid", "t"])
+    it = it.groupby("main_ocid", sort=False).head(MAX_ITEMS_PER_TENDER)
+    return it[["main_ocid", "t"]]
 
 
-def load_pairs(fname: str, ocids: set[str]) -> pd.DataFrame:
+def load_tenders() -> pd.DataFrame:
+    cols = ["ocid", "buyer_id", "buyer_name", "tender_description", "tender_title",
+            "tender_mainProcurementCategory", "tender_tenderPeriod_startDate"]
+    m = pd.read_csv(CSV_DIR / "main.csv", usecols=cols, dtype=str)
+    m = m[m.tender_mainProcurementCategory == CATEGORY].copy()
+    m["year"] = pd.to_datetime(m.tender_tenderPeriod_startDate, errors="coerce", utc=True).dt.year
+    m = m[m.year.isin(YEARS)].copy()
+    m["year"] = m.year.astype(int)
+    m["buyer_name"] = m.buyer_name.str.replace(_SPACE, " ", regex=True).str.strip()
+
+    # lots: title (+ description, which is empty in this release) per ocid
+    lots = pd.read_csv(CSV_DIR / "tender_lots.csv", usecols=["main_ocid", "title", "description"],
+                       dtype=str)
+    lots = lots[lots.main_ocid.isin(m.ocid)]
+    lot_parts = pd.concat([lots[["main_ocid", "title"]].rename(columns={"title": "t"}),
+                           lots[["main_ocid", "description"]].rename(columns={"description": "t"})])
+    lot_parts["t"] = lot_parts.t.map(clean_text)
+
+    desc = m[["ocid", "tender_description"]].rename(columns={"ocid": "main_ocid",
+                                                              "tender_description": "t"})
+    desc["t"] = desc.t.map(clean_text)
+    items = load_item_lines(set(m.ocid))
+    # order: tender description, then lots, then item lines
+    desc["order"], lot_parts["order"], items["order"] = 0, 1, 2
+    parts = pd.concat([desc, lot_parts, items])
+    parts = parts[parts.t.str.len() > 0].drop_duplicates(["main_ocid", "t"])
+    text = parts.sort_values("order", kind="stable").groupby("main_ocid").t.agg(" | ".join)
+    m["text"] = m.ocid.map(text).fillna("")
+    return m[["ocid", "year", "buyer_id", "buyer_name", "text"]].reset_index(drop=True)
+
+
+def load_pairs(fname: str, ocids) -> pd.DataFrame:
     df = pd.read_csv(CSV_DIR / fname, usecols=["id", "name", "main_ocid"], dtype=str)
-    df = df[df.main_ocid.isin(ocids)].rename(
-        columns={"id": "supplier_id", "name": "supplier_name", "main_ocid": "ocid"})
-    return df.drop_duplicates(["ocid", "supplier_id"]).reset_index(drop=True)
+    df = df[df.main_ocid.isin(set(ocids))].rename(
+        columns={"id": "supplier_id", "main_ocid": "ocid"})
+    # several lots/awards per tender give duplicate (tender, supplier) rows
+    return (df.dropna(subset=["supplier_id"]).drop_duplicates(["ocid", "supplier_id"])
+              [["ocid", "supplier_id", "name"]].reset_index(drop=True))
 
 
-def load_suppliers(ids: set[str]) -> pd.DataFrame:
-    # contactPoint_* columns (names, email, phone) are deliberately NOT read.
-    p = pd.read_csv(CSV_DIR / "parties.csv",
-                    usecols=["id", "name", "address_streetAddress", "address_locality"],
-                    dtype=str)
-    p = p[p.id.isin(ids)]
-    p["district"] = (p.address_streetAddress.fillna(p.address_locality).fillna("")
-                       .str.upper().str.replace(" DISTRICT", "", regex=False).str.strip())
-    p.loc[p.district.isin(["", "RWA", "RWANDA"]), "district"] = None
-    # most frequent non-null value per firm
-    sup = p.groupby("id").agg(
-        name=("name", lambda s: s.mode().iat[0]),
-        district=("district", lambda s: s.dropna().mode().iat[0] if s.notna().any() else None),
-    )
-    cls = pd.read_csv(CSV_DIR / "parties_details_classifications.csv",
-                      usecols=["description", "parties_id"], dtype=str)
-    wlb = set(cls.loc[cls.description == "Woman-Lead Business", "parties_id"])
-    sup["woman_led"] = sup.index.isin(wlb)
-    sup.index.name = "supplier_id"
-    return sup.reset_index()
+def make_split(tenders: pd.DataFrame, winners: pd.DataFrame) -> pd.DataFrame:
+    train = tenders.loc[tenders.year < TEST_YEAR, ["ocid"]].assign(set="train")
+    has_winner = set(winners.ocid)
+    test = tenders.loc[(tenders.year == TEST_YEAR) & tenders.ocid.isin(has_winner),
+                       ["ocid"]].assign(set="test")
+    return pd.concat([train, test], ignore_index=True)
 
 
 def build() -> dict[str, pd.DataFrame]:
     ensure_extracted()
     OUT.mkdir(parents=True, exist_ok=True)
-    print("main.csv ...")
     tenders = load_tenders()
-    ocids = set(tenders.ocid)
-    print(f"  {len(tenders):,} tenders in {min(YEARS)}-{max(YEARS)}")
-
-    print("tender_items.csv (chunked) ...")
-    items, fam_names = load_items(ocids)
-    tenders = tenders.merge(items, on="ocid", how="left")
-    tenders["text"] = (tenders.description.map(clean_text) + " | "
-                       + tenders.item_text.fillna("")).str.strip(" |")
-
-    print("tenderers / award suppliers ...")
-    bids = load_pairs("tender_tenderers.csv", ocids)
-    awards = load_pairs("awards_suppliers.csv", ocids)
-    tenders["n_bidders"] = tenders.ocid.map(bids.groupby("ocid").size()).fillna(0).astype(int)
-    tenders["n_winners"] = tenders.ocid.map(awards.groupby("ocid").size()).fillna(0).astype(int)
-
-    print("parties.csv ...")
-    suppliers = load_suppliers(set(bids.supplier_id) | set(awards.supplier_id))
-
-    out = {"tenders": tenders, "bids": bids, "awards": awards,
-           "suppliers": suppliers, "families": fam_names}
+    winners = load_pairs("awards_suppliers.csv", tenders.ocid)
+    bidders = load_pairs("tender_tenderers.csv", tenders.ocid)
+    split = make_split(tenders, winners)
+    out = {"tenders": tenders, "winners": winners, "bidders": bidders, "split": split}
     for k, df in out.items():
         df.to_parquet(OUT / f"{k}.parquet", index=False)
         print(f"  saved {k}.parquet  {len(df):,} rows")
     return out
 
 
-def read_processed() -> dict[str, pd.DataFrame]:
-    names = ["tenders", "bids", "awards", "suppliers", "families"]
-    if not all((OUT / f"{n}.parquet").exists() for n in names):
-        return build()
-    return {n: pd.read_parquet(OUT / f"{n}.parquet") for n in names}
+def read_table(name: str) -> pd.DataFrame:
+    return pd.read_parquet(OUT / f"{name}.parquet")
 
 
 if __name__ == "__main__":
