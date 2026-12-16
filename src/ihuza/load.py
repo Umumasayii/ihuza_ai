@@ -116,6 +116,7 @@ def load_tenders(years=YEARS, extra_cols: tuple = (), return_items: bool = False
     cols = ["ocid", "buyer_id", "buyer_name", "tender_description", "tender_title",
             "planning_rationale", "tender_mainProcurementCategory",
             "tender_tenderPeriod_startDate"]
+    cols += [c for c in extra_cols if c not in cols and c != "plan_id"]
     m = pd.read_csv(CSV_DIR / "main.csv", usecols=cols, dtype=str)
     m = m[m.tender_mainProcurementCategory == CATEGORY].copy()
     m["year"] = pd.to_datetime(m.tender_tenderPeriod_startDate, errors="coerce", utc=True).dt.year

@@ -1,4 +1,4 @@
-/* Ihuza_ai dashboard styles. Colours match .streamlit/config.toml.
+/* Ihuza AI dashboard styles. Colours match .streamlit/config.toml.
    Hills green, lake blue, sun yellow, deep ink, warm paper. */
 :root {
   --ink: #102A26;
@@ -150,14 +150,6 @@ header[data-testid="stHeader"] { background: transparent; }
 .hz-chip.wl { background: var(--violet-soft); color: var(--violet); }
 .hz-chip.new { background: var(--lake-soft); color: var(--lake); }
 .hz-chip.good { background: var(--green-soft); color: var(--green-2); }
-.hz-meter { flex: 0 0 150px; text-align: right; }
-.hz-meter small { font: 600 11.5px var(--body); color: var(--muted); letter-spacing: .02em; }
-.hz-bar { height: 8px; border-radius: 99px; background: #E8EEE9; overflow: hidden; margin-top: 6px; }
-.hz-bar i {
-  display: block; height: 100%; border-radius: 99px;
-  background: linear-gradient(90deg, var(--green), #2FB487);
-  transform-origin: left; animation: hz-grow .9s cubic-bezier(.2, .8, .2, 1) both;
-}
 .hz-reason { margin: 12px 0 4px; font: 500 15px/1.55 var(--body); color: var(--ink); }
 .hz-reason .kw {
   background: var(--sun-soft); color: #6B4C00; padding: 1px 5px; border-radius: 6px;
@@ -260,5 +252,22 @@ section[data-testid="stSidebar"] .hz-brand b span { color: var(--sun); }
 @media (max-width: 640px) {
   .hz-hero { padding: 24px 20px 26px; }
   .hz-card-top { flex-wrap: wrap; }
-  .hz-meter { flex-basis: 100%; text-align: left; }
 }
+
+/* ---- evidence and entry points (v2.1) */
+.hz-evi { margin: 6px 0 2px; padding: 0; list-style: none; }
+.hz-evi li { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid #E6ECE7;
+  font: 500 14px/1.45 var(--body); color: var(--ink); }
+.hz-evi li:first-child { border-top: 0; }
+.hz-evi .y { flex: 0 0 auto; font: 700 12px/1.9 var(--body); color: var(--green-2);
+  background: var(--green-soft); border-radius: 6px; padding: 0 7px; height: 22px; }
+.hz-evi .o { font: 600 12px var(--body); color: var(--muted); }
+.hz-next { margin: 8px 0 0; font: 500 13.5px/1.5 var(--body); color: var(--muted); }
+.hz-next b { color: var(--ink); }
+.hz-entries { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.hz-entry { background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.22);
+  border-radius: 14px; padding: 12px 14px; color: #fff; }
+.hz-entry b { display: block; font: 700 15px var(--display); }
+.hz-entry span { font: 500 13px/1.4 var(--body); opacity: .85; }
+.hz-note { font: 500 13px/1.5 var(--body); color: var(--muted); margin: 4px 0 0; }
+@media (max-width: 720px) { .hz-entries { grid-template-columns: 1fr; } }

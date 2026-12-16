@@ -4,6 +4,7 @@ data/processed/
 *.tar.gz
 *.parquet
 *.joblib
+!artifacts/evidence.joblib
 
 # Python
 __pycache__/
@@ -14,7 +15,8 @@ venv/
 .streamlit/secrets.toml
 .env
 
-# app database (holds user feedback)
+# runtime feedback / request log (never committed)
+data/runtime/
 *.db
 *.building
 *.egg-info/

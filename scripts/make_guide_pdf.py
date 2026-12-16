@@ -86,7 +86,7 @@ def on_page(canvas, doc):
     if doc.page > 1:
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(GREY)
-        canvas.drawString(2 * cm, A4[1] - 1.2 * cm, "Ihuza_ai: matching Rwandan SMEs with public buyers")
+        canvas.drawString(2 * cm, A4[1] - 1.2 * cm, "Ihuza AI: matching Rwandan SMEs with public buyers")
         canvas.drawRightString(A4[0] - 2 * cm, A4[1] - 1.2 * cm, "Complete project guide")
         canvas.setStrokeColor(LINE)
         canvas.line(2 * cm, A4[1] - 1.35 * cm, A4[0] - 2 * cm, A4[1] - 1.35 * cm)
@@ -136,7 +136,7 @@ def build():
     st = []
 
     # ------------------------------------------------------------------ cover
-    st += [Spacer(1, 2.6 * cm), P("Ihuza_ai", "title"),
+    st += [Spacer(1, 2.6 * cm), P("Ihuza AI", "title"),
            P("Connecting Rwandan suppliers (SMEs) with public buyers", "subtitle"),
            Spacer(1, 0.25 * cm),
            P("<i>Ihuza</i> means \"to connect\" in Kinyarwanda", "meta"),
@@ -169,7 +169,7 @@ def build():
 
     # ------------------------------------------------------------------ 1 summary
     st += [H1("1. Summary"),
-           P("<b>Ihuza_ai</b> is an AI tool that helps match small and medium businesses "
+           P("<b>Ihuza AI</b> is an AI tool that helps match small and medium businesses "
              "(SMEs) in Rwanda with public buyers: ministries, districts, hospitals, schools "
              "and agencies. It answers two questions:"),
            bullets(["<b>For a tender</b> (a public request to buy goods): \"Which suppliers "
@@ -225,7 +225,7 @@ def build():
                     "Existing platforms <b>publish</b> tenders, but none <b>ranks and explains</b> "
                     "suitable partners for each firm or each tender."]),
            H2("2.2 The challenge"),
-           P("Ihuza_ai answers use case <b>#13</b> of the Government of Rwanda's "
+           P("Ihuza AI answers use case <b>#13</b> of the Government of Rwanda's "
              "<b>\"AI for Public Good Challenge\"</b>, proposed by <b>MINICOM</b> (Ministry of "
              "Trade and Industry): use AI to connect SMEs with buyers. It was built during the "
              "<b>PACE Advanced Applied AI</b> course, whose framework asks for:"),
@@ -1053,7 +1053,7 @@ def build():
 
     doc = GuideDoc(str(OUT), pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm,
                    topMargin=1.9 * cm, bottomMargin=1.8 * cm,
-                   title="Ihuza_ai complete project guide", author="Niyobyose Brancal",
+                   title="Ihuza AI complete project guide", author="Niyobyose Brancal",
                    subject="Matching Rwandan SMEs with public buyers")
     doc.multiBuild(st, onFirstPage=on_page, onLaterPages=on_page)
     print(f"wrote {OUT.relative_to(ROOT)}")

@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "artifacts"
+ADMIN_TOKEN = "test-admin-token"          # test-only value, set for the test API instance
+ADMIN = {"X-Admin-Token": ADMIN_TOKEN}
 
 
 @pytest.fixture(scope="session")
@@ -15,9 +17,12 @@ def client(tmp_path_factory, monkeypatch_session):
     for f in ("ihuza_model.joblib", "metadata.json", "ihuza.db"):
         if not (ARTIFACTS / f).exists():
             pytest.skip(f"artifacts/{f} missing: run scripts/train_model.py and scripts/build_db.py")
-    tmp_db = tmp_path_factory.mktemp("db") / "ihuza_test.db"
+    tmp = tmp_path_factory.mktemp("db")
+    tmp_db = tmp / "ihuza_test.db"
     shutil.copy(ARTIFACTS / "ihuza.db", tmp_db)
     monkeypatch_session.setenv("IHUZA_DB", str(tmp_db))
+    monkeypatch_session.setenv("IHUZA_FEEDBACK_DB", str(tmp / "feedback_test.db"))
+    monkeypatch_session.setenv("IHUZA_ADMIN_TOKEN", ADMIN_TOKEN)
     from api.main import app
     with TestClient(app) as c:
         yield c

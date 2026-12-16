@@ -1,111 +1,186 @@
-# Ihuza_ai: matching Rwandan SMEs with buyers
+# Ihuza AI: find buyers for what you sell
 
-*Ihuza* means "to connect" in Kinyarwanda. Ihuza_ai ranks and explains suitable public buyers for each
-supplier (SME), and suitable suppliers for each tender, using Rwanda's open procurement data.
+*Ihuza* means "to connect" in Kinyarwanda. Ihuza AI helps a Rwandan business find the public
+institutions that have bought products like its own, and helps a buyer find suppliers with a
+track record in similar tenders. Every suggestion comes with the real past tenders behind it.
 Built for the Government of Rwanda "AI for Public Good Challenge", use case #13 (MINICOM).
 
-> The AI only suggests; a person decides.
+> Suggestions only. Ihuza ranks and shows evidence; it does not predict who will win. A person decides.
 
-**Status:** model v2, evaluation, API, dashboard and 63 tests working; Docker deployment ready (see [docs/deployment.md](docs/deployment.md)); demo script and user-testing plan in [docs/](docs/).
-Full write-up: [reports/Ihuza_ai_Project_Report.pdf](reports/Ihuza_ai_Project_Report.pdf).
+Live demo: https://ihuzaai.streamlit.app/ · Full write-up: [reports/Ihuza_ai_Project_Report.pdf](reports/Ihuza_ai_Project_Report.pdf)
 
-## Data
+## 1. Executive summary
+
+- **Problem.** Public buyers in Rwanda publish thousands of goods tenders a year on Umucyo, but
+  small and new firms rarely know which institutions buy what they sell, and buyers see the
+  same few bidders.
+- **What Ihuza does.** Two directions, one model:
+  - *Find buyers* (supplier side): describe your products in English, French or Kinyarwanda,
+    with no procurement history needed, or pick your registered business. Get up to 5 public
+    buyers, each with its related past tenders, its most recent related purchase and a
+    suggested next step.
+  - *Find suppliers* (buyer side): describe a need or explore 2026 tenders. Get suppliers with
+    evidence ("took part in 9 related tenders, won 3"), plus *emerging suppliers* and
+    *woman-led* views.
+- **Evidence it works** (tested once on data the model never saw; all figures below come from
+  [`artifacts/metadata.json`](artifacts/metadata.json), [reports/evaluation.md](reports/evaluation.md)):
+
+| Test | Ihuza | Best simple baseline |
+|---|---|---|
+| 2025 tenders: real winner in top 5 (1,584 tenders, ~4,400 candidates) | **33.5%** [31.1, 35.9] | 12.9% (buyer's usual winners) |
+| Same, short one-line request | 27.2% | |
+| 2026 tenders, deployed model (1,180 tenders) | **28.3%** [25.8, 30.9] | 5.0% (most popular firms) |
+| Registered supplier: a real 2025 buyer in its top 5 (611 suppliers) | **47.6%** | |
+| Describe my business (no history): the tender's real buyer in top 5, 2025 (1,904) | **47.2%** [44.9, 49.4] | 11.3% (buyers with most tenders) |
+| Top-5 suggestions from the wrong trade, 2025 (lower is better) | **3.4%** (3.0% as shown in the app) | 30.3% (most popular firms) |
+
+Square brackets: 95% bootstrap intervals. Picking 5 suppliers at random finds the winner about
+0.1% of the time.
+
+## 2. Data
+
 Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0
-(https://data.open-contracting.org/en/publication/145). Raw data is not in this repo.
+(https://data.open-contracting.org/en/publication/145). Non-commercial use, with attribution.
 
-Put the bulk file `rwanda_bulk_full.csv.tar.gz` in `data/raw/`, then:
+- Goods tenders 2018-2025 for the model (18,367 tenders, 4,909 suppliers, 231 public buyers);
+  2026 goods tenders (1,629, of which 1,180 awarded in the release) are kept unseen for checking.
+- Used: tender descriptions, lot and item titles, UNSPSC item codes, procurement-plan lines,
+  bidders, awards and award dates, supplier country.
+- Not used: contract amounts (unreliable), and any contact data. Contact names, emails and phone
+  numbers in the source are never read.
+- Raw and processed data are never committed (`data/` is git-ignored). Tables and known data
+  issues: [docs/data_dictionary.md](docs/data_dictionary.md).
+
+## 3. How it works
+
+1. **Profiles.** Each past tender becomes a TF-IDF word profile (description, plan line, lots,
+   items) and a set of UNSPSC product categories. Each supplier gets the profile of the tenders
+   it bid on (x1) and won (x3); each buyer the profile of the tenders it ran.
+2. **Find suppliers.** Score = word match with all past tenders + word match with won tenders
+   + 0.25 x category match + small history bonuses (bids for this buyer, past wins, recent
+   activity). Weights were tuned on 2024 and fixed before the 2025 test. A supplier is shown
+   only if it shares words *and* product categories with the request (no "pharmacy for
+   computers").
+3. **Find buyers, registered business.** The supplier's profile is matched against the buyer
+   profiles, plus the business's own history with each buyer.
+4. **Find buyers, describe my business (cold start).** The description is matched against
+   buyer profiles; a buyer is shown only if it ran at least one past goods tender whose wording
+   is close (cosine >= 0.10). Weak descriptions therefore get fewer than 5 buyers, or a clear
+   message, never filler. Business name, district and capacity are accepted but **not used for
+   ranking**: the records hold no reliable buyer locations or contract sizes.
+5. **Evidence.** For every suggestion, the real related past tenders (year, title, won or took
+   part) are listed. Company profiles are built only from records, e.g. *"Won tenders that
+   included notebook computers and tablet computers; 20 wins from 96 tenders taken part in
+   since 2018; won most often from RISA and FONERWA; last active 2025"*.
+6. **Languages.** A tested list of common Kinyarwanda and French product words is mapped to the
+   English words used in tenders (`src/ihuza/lexicon.py`), e.g. *ibigori* -> maize.
+
+Scores order suggestions; they are not probabilities and the app shows none.
+
+## 4. Evaluation
+
+Train on tenders up to year *t*-1, tune on *t*, test once on *t*+1: profiles 2018-2023 to tune
+on 2024; profiles 2018-2024 to test on 2025; deployed profiles 2018-2025 checked on 2026.
+
+- **Measures:** Hit@5/10, MRR, NDCG@5, Recall@5, Precision@5, off-category rate, coverage and
+  exposure, with 95% bootstrap intervals and paired comparisons
+  ([reports/evaluation.md](reports/evaluation.md), `python scripts/evaluate_extended.py`).
+- **v2 vs v1:** no significant difference in Hit@5 (paired difference -0.8 points
+  [-1.7, 0.2]); v2 cuts wrong-trade suggestions from 4.7% to 3.4% (unfiltered) and is the one
+  that passes the wrong-trade regression tests.
+- **Leakage check:** profiles are cut by tender start year, so 1.5% of training wins were
+  awarded after the cutoff. Rebuilding the profiles without them changes Hit@5 by 0.2 points
+  [-0.1, 0.5]: no material leakage.
+- **Groups (2025 Hit@5):** woman-led winners 21.1% (492 tenders); emerging winners (0-3 past
+  wins) 6.9% (592); winners seen before 38.0% (1,396). 11.9% of tenders were won by firms with
+  no past record, which no history-based ranker can suggest. "Emerging" means few past wins in
+  the records, not firm size: the data has no SME status.
+- **Emerging-supplier view:** among recently active firms with 0-3 wins, the real emerging
+  winner is in the top 5 for 23.9% of such 2025 tenders (331). Five scoring variants were
+  compared on 2024 and the best kept; the differences are within the intervals.
+- **Exposure:** emerging firms hold 9.8% of top-5 slots in the standard view (79.4% of
+  suppliers); woman-led firms 23.0% (25.0% of suppliers).
+
+## 5. Run it
 
 ```powershell
 pip install -r requirements.txt
-pip install -e .               # installs the ihuza package from src/
-python scripts/build_data.py   # raw CSVs -> data/processed/*.parquet + reports/data_summary.md (~4 min)
-python scripts/train_model.py  # tune on 2024, test on 2025, save artifacts/ + reports/results.md (~11 min)
-python scripts/build_db.py     # SQLite: suppliers, buyers, unseen 2026 tenders, feedback (~40 s)
-python scripts/check_2026.py   # deployed model on unseen 2026 tenders -> reports/check_2026.md
-python scripts/make_report_pdf.py   # -> reports/Ihuza_ai_Project_Report.pdf
+pip install -e .                        # the ihuza package from src/
+python scripts/build_data.py            # raw CSVs -> data/processed (~4 min; needs data/raw/)
+python scripts/train_model.py           # tune 2024, test 2025, save artifacts/ (~11 min)
+python scripts/build_db.py              # reference database: suppliers, buyers, 2026 tenders
+python scripts/build_evidence.py        # evidence index for the explanations (~10 s)
+python scripts/evaluate_extended.py     # intervals, leakage, cold start, 2026 (~1 min)
+streamlit run app/streamlit_app.py      # dashboard at http://localhost:8501
+uvicorn api.main:app --reload           # API docs at http://127.0.0.1:8000/docs
+python -m pytest -q                     # 93 tests
 ```
 
-## Dashboard
+The dashboard runs the API in the same process. To call a separate API set
+`IHUZA_API_URL=http://127.0.0.1:8000`.
 
-```powershell
-streamlit run app/streamlit_app.py     # opens http://localhost:8501
-```
-
-Four tabs:
-- **Tender → suppliers:** pick an unseen 2026 tender (✅ = already awarded, so the real winner is shown after matching) or describe what is needed. Get the top suppliers with one-line reasons and 👍/👎 feedback. Options: *New suppliers (0–3 past wins)* and *Woman-led only*.
-- **Supplier → buyers:** pick a supplier and get the public buyers that buy what it sells, with its history with each.
-- **Results & how it works:** the 2025 test results and the method in plain language.
-- **Feedback & monitoring:** feedback received; requests and latency per endpoint.
-
-By default the dashboard runs the API in the same process (simplest to deploy). To call a separately running API instead:
-
-```powershell
-$env:IHUZA_API_URL = "http://127.0.0.1:8000"; streamlit run app/streamlit_app.py
-```
-
-## API
-
-```powershell
-uvicorn api.main:app --reload      # then open http://127.0.0.1:8000/docs
-python -m pytest -q                # 63 tests: API, edge cases, wrong-trade suggestions
-```
+## 6. API
 
 | Endpoint | What it does |
 |---|---|
-| `GET /health`, `GET /version` | Service status; model version, weights and test metrics |
-| `GET /suppliers?q=`, `GET /buyers?q=`, `GET /tenders/open?q=` | Search suppliers, buyers and unseen 2026 tenders |
-| `POST /match/tender` | Tender (`ocid` or free `text`, optional `buyer_id`) -> top-k suppliers, each with a one-line reason. `mode: "new_suppliers"` ranks only active firms with 0-3 past wins; `woman_led_only` filters |
-| `POST /match/supplier` | Supplier -> top-k public buyers, each with a reason |
-| `POST /feedback`, `GET /feedback/summary` | Officer marks a suggestion helpful / not helpful (stored in SQLite) |
-| `GET /feedback/export` | All feedback with readable names (to save it before a free host restarts) |
-| `GET /monitoring` | Requests, latency and errors per endpoint |
-
-Example:
+| `GET /health`, `GET /version` | Status; model version, data counts, every published metric, measured latency |
+| `GET /suppliers?q=`, `GET /buyers?q=` | Search registered companies (likely individuals are not listed) and buyers |
+| `GET /tenders/2026?q=` | 2026 goods tenders with their published status (`/tenders/open` kept as an alias) |
+| `POST /match/business` | Business description -> up to 5 buyers with evidence and a next step |
+| `POST /match/supplier` | Registered supplier -> buyers with its history and evidence |
+| `POST /match/tender` | Tender (`ocid` or `text`) -> suppliers with evidence; `mode`, `woman_led_only` |
+| `POST /feedback`, `GET /feedback/summary` | Helpful / not helpful; counts are public, comments admin-only |
+| `GET /feedback/export`, `GET /monitoring` | Admin only (`X-Admin-Token` header) |
 
 ```json
-POST /match/tender
-{"text": "supply of maize flour and beans for prisoners", "k": 5, "mode": "standard"}
+POST /match/business
+{"products": "Ifu y'ibigori, ibishyimbo n'amavuta yo guteka", "district": "Musanze"}
 ```
 
-The API is a local demo service. A public deployment would also need TLS, authentication
-and rate limits. It only loads its own model file: never load `.joblib` files from unknown sources.
+## 7. Privacy, security and governance
 
-Results (2025 hold-out, 1,584 goods tenders, model v2): Ihuza puts the real winner in its top 5
-for 34% of tenders from the full tender text and 27% from a short request, against 6% for a
-popularity baseline and 13% for "past winners with this buyer". On 1,180 goods tenders from
-2026 that the deployed model has never seen, it is 28% against 5% and 12%
-([reports/check_2026.md](reports/check_2026.md)). Details in
-[reports/results.md](reports/results.md).
+- **No contact data** is read or stored. 60 suppliers whose names look like individual persons
+  are shown as *"Individual supplier (name withheld)"* and are not searchable by name.
+- **Feedback is separate from the shipped data:** `artifacts/ihuza.db` is read-only reference
+  data; feedback and request logs go to `data/runtime/feedback.db` (git-ignored, path set by
+  `IHUZA_FEEDBACK_DB`). Comments, export and monitoring need `IHUZA_ADMIN_TOKEN`; with no token
+  set they stay closed.
+- **Rate limit:** `IHUZA_RATE_LIMIT` requests per minute per client (default off).
+- Only the project's own `.joblib` files are loaded (pickle files can run code).
+- Human oversight: suggestions only; no automatic decision, and no chance of winning is shown.
+- CI: `.github/workflows/tests.yml` runs all tests on every push.
 
-v2 adds product categories (UNSPSC codes from `tender_items.csv`) and a relevance filter, so a
-busy supplier from another trade can no longer appear on its history alone (v1 suggested
-pharmacies for 'tablet'). It also uses the procurement-plan line of each tender, counts bids on
-re-advertised tenders once, and gives every supplier a one-line description built from its
-records. Errors found, fixes and trade-offs:
-[reports/model_checks.md](reports/model_checks.md).
+## 8. Deployment
 
-Scope: goods tenders, 2018-2025 (train 2018-2024, test 2025). Tables and known data issues
-are described in [docs/data_dictionary.md](docs/data_dictionary.md); quick statistics in
-[reports/data_summary.md](reports/data_summary.md).
+Streamlit Community Cloud runs `app/streamlit_app.py` from this repository (needs the committed
+`artifacts/`: model, metadata, `ihuza.db`, `evidence.joblib`). Set `IHUZA_ADMIN_TOKEN` as a
+secret. The Docker image (`Dockerfile`) serves the dashboard or, with `SERVICE=api`, the API;
+see [docs/deployment.md](docs/deployment.md). A free host resets the feedback file on restart:
+download it from *Feedback -> Administrator* after each test session.
 
-Contact names, emails and phone numbers in the source are never read.
+## 9. Limits
 
-## Deployment
+- A rank is not a chance of winning. Eligibility, prices, stock and capacity are not checked.
+- Firms with no record cannot be suggested as suppliers (11.9% of 2025 tenders); *Describe my
+  business* helps them find buyers instead.
+- History favours established firms: emerging winners are found far less often (6.9%).
+- The Kinyarwanda / French list covers common goods only; it is not a translator.
+- 2026 status is as published in the data release; check Umucyo for the current status.
+- Goods only; works and services tenders are not covered.
+- The *describe my business* figure is a proxy (a tender's own first line used as the
+  description); real business descriptions may be shorter or vaguer.
+- No user-testing results are reported here yet; see [docs/user_feedback.md](docs/user_feedback.md).
 
-One Docker container serves the dashboard (default) or the API (`SERVICE=api`). Hugging Face
-Spaces builds it for free:
+## 10. Demo, pitch and pilot
 
-```powershell
-python scripts/make_space.py                               # -> dist/hf_space/ (40 MB, no raw data)
-python scripts/deploy_space.py YOUR-HF-USERNAME/ihuza-ai   # after `hf auth login`
-```
+- [docs/demo_script.md](docs/demo_script.md): 3-minute demo, 30-second pitch, opening and closing lines.
+- [docs/judge_qa.md](docs/judge_qa.md): 15 likely questions with answers grounded in the results.
+- [docs/pilot_plan.md](docs/pilot_plan.md): pilot design and impact indicators.
 
-Full steps, local Docker commands, test evidence and limits: [docs/deployment.md](docs/deployment.md).
+## 11. Future work
 
-## Demo and user testing
+Multilingual sentence embeddings; services and works tenders; buyer procurement plans as
+forward-looking signals; calibrated "worth a look" scores tested with users; alerts when a
+matching tender is published; a fuller Kinyarwanda vocabulary built with users.
 
-- [docs/demo_script.md](docs/demo_script.md): the 2-minute demo, with checked examples and likely questions.
-- [docs/user_feedback.md](docs/user_feedback.md): who to test with, the session script, and the
-  feedback log (feedback -> decision -> change).
-- Save feedback from the app: *Feedback & monitoring* tab -> **Download all feedback (CSV)**, then
-  `python scripts/export_feedback.py --csv ihuza_feedback.csv` -> `reports/feedback_log.md`.
+Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0.

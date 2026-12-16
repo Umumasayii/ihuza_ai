@@ -1,6 +1,8 @@
 """Functional and edge-case tests for the Ihuza API.   Run:  python -m pytest -q"""
 import re
 
+from conftest import ADMIN
+
 VALID_TEXT = {"text": "supply of maize flour and beans for prisoners"}
 
 
@@ -9,7 +11,8 @@ def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
     body = r.json()
-    assert body == {"status": "ok", "model_loaded": True, "database_ok": True}
+    assert body == {"status": "ok", "model_loaded": True, "database_ok": True,
+                    "evidence_loaded": True}
 
 
 def test_version(client):
@@ -32,7 +35,7 @@ def test_match_free_text(client):
     assert scores == sorted(scores, reverse=True)
     for s in body["suggestions"]:
         assert s["reason"].endswith(".") and len(s["reason"]) > 10
-    assert "officer decides" in body["disclaimer"]
+    assert "person decides" in body["disclaimer"] and "chance of winning" in body["disclaimer"]
 
 
 def test_reason_uses_words_from_the_tender(client):
@@ -122,7 +125,11 @@ def test_match_supplier(client, known_supplier):
     body = r.json()
     assert body["name"] == known_supplier["display_name"]
     assert len(body["suggestions"]) == 5
-    assert all(s["reason"].startswith("Buys what you sell") for s in body["suggestions"])
+    for s in body["suggestions"]:
+        assert s["reason"].startswith(("Ran ", "No single past tender")), s["reason"]
+        assert s["related_tenders"] is not None and s["total_tenders"] >= s["related_tenders"]
+        assert s["next_step"]
+        assert 0 <= s["related_tenders"] and len(s["evidence"]) <= 3
 
 
 def test_unknown_supplier(client):
@@ -166,7 +173,8 @@ def test_feedback_export(client, known_supplier):
     client.post("/feedback", json={"kind": "tender", "query_id": "text:export",
                                    "suggested_id": known_supplier["supplier_id"],
                                    "rank": 2, "vote": -1, "comment": "Wrong sector"})
-    rows = client.get("/feedback/export").json()
+    assert client.get("/feedback/export").status_code == 403          # not public
+    rows = client.get("/feedback/export", headers=ADMIN).json()
     last = rows[-1]
     assert last["comment"] == "Wrong sector" and last["vote"] == -1
     assert last["suggested"]                      # readable supplier name joined in
@@ -187,7 +195,8 @@ def test_feedback_comment_too_long(client):
 
 def test_monitoring_records_requests(client):
     client.get("/health")
-    r = client.get("/monitoring")
+    assert client.get("/monitoring").status_code == 403                # not public
+    r = client.get("/monitoring", headers=ADMIN)
     assert r.status_code == 200
     endpoints = {row["endpoint"] for row in r.json()["requests"]}
     assert "GET /health" in endpoints
@@ -198,14 +207,15 @@ def test_suggestions_carry_company_descriptions(client):
     assert r.status_code == 200
     for s in r.json()["suggestions"]:
         d = s["description"]
-        assert d and "bid" in d, s
+        assert d and "taken part in" in d, s
+        assert not d.startswith("Sells"), d       # no claims about what a firm sells
 
 
 def test_supplier_match_has_description(client, known_supplier):
     r = client.post("/match/supplier", json={"supplier_id": known_supplier["supplier_id"], "k": 3})
     assert r.status_code == 200
     d = r.json()["description"]
-    assert " since " in d and "active in" in d, d
+    assert " since " in d and "last active" in d, d
 
 
 def test_descriptions_hold_no_contact_data(client):

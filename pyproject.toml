@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ihuza"
 version = "1.0.0"
-description = "Ihuza_ai: rank and explain suitable buyers and suppliers in Rwandan public procurement"
+description = "Ihuza AI: rank and explain suitable buyers and suppliers in Rwandan public procurement"
 requires-python = ">=3.11"
 readme = "README.md"
 dependencies = [

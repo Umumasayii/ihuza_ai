@@ -53,8 +53,8 @@ class IhuzaClient:
             raise ApiError(r.status_code, detail)
         return r.json()
 
-    def get(self, path: str, **params):
-        return self._call("GET", path, params=params)
+    def get(self, path: str, headers: dict | None = None, **params):
+        return self._call("GET", path, params=params, headers=headers or {})
 
     def post(self, path: str, body: dict):
         return self._call("POST", path, json=body)

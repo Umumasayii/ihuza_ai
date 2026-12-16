@@ -31,7 +31,7 @@ def main():
     print(f"logged in as {who}; deploying to space {repo_id} ...")
     api.create_repo(repo_id, repo_type="space", space_sdk="docker", exist_ok=True)
     api.upload_folder(folder_path=str(BUNDLE), repo_id=repo_id, repo_type="space",
-                      commit_message="Deploy Ihuza_ai")
+                      commit_message="Deploy Ihuza AI")
     print(f"uploaded. Build logs and app: https://huggingface.co/spaces/{repo_id}")
 
 

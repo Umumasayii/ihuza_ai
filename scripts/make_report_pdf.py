@@ -179,7 +179,7 @@ def on_page(canvas, doc):
     if doc.page > 1:
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(GREY)
-        canvas.drawString(2 * cm, A4[1] - 1.2 * cm, "Ihuza_ai: matching Rwandan SMEs with public buyers")
+        canvas.drawString(2 * cm, A4[1] - 1.2 * cm, "Ihuza AI: matching Rwandan SMEs with public buyers")
         canvas.drawRightString(A4[0] - 2 * cm, A4[1] - 1.2 * cm, "Project report")
         canvas.setStrokeColor(LINE)
         canvas.line(2 * cm, A4[1] - 1.35 * cm, A4[0] - 2 * cm, A4[1] - 1.35 * cm)
@@ -218,7 +218,7 @@ def build():
     story = []
     # ---------------- cover
     story += [Spacer(1, 3.2 * cm),
-              P("Ihuza_ai", "title"),
+              P("Ihuza AI", "title"),
               P("AI that connects Rwandan suppliers (SMEs) with public buyers", "subtitle"),
               Spacer(1, 0.3 * cm),
               P("<i>Ihuza</i> means \"to connect\" in Kinyarwanda", "meta"),
@@ -238,7 +238,7 @@ def build():
     story += [P("Summary", "h1"),
               P(f"Public procurement in Rwanda is a large market, but matching small and medium "
                 f"enterprises (SMEs) with public buyers is still manual and relationship-based, "
-                f"so few firms are reached. <b>Ihuza_ai</b> uses Rwanda's open procurement records "
+                f"so few firms are reached. <b>Ihuza AI</b> uses Rwanda's open procurement records "
                 f"(Umucyo, {len(t):,} goods tenders 2018–2025, {len(by)} public buyers, "
                 f"{len(s):,} suppliers) to <b>rank and explain</b> suitable suppliers for a tender, "
                 f"and suitable public buyers for a supplier."),
@@ -706,7 +706,7 @@ def build():
 
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm,
                             topMargin=1.9 * cm, bottomMargin=1.8 * cm,
-                            title="Ihuza_ai project report", author="Brancha Lee",
+                            title="Ihuza AI project report", author="Brancha Lee",
                             subject="Matching Rwandan SMEs with public buyers")
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     print(f"wrote {OUT.relative_to(ROOT)}")

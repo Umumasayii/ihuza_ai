@@ -1,4 +1,4 @@
-# Ihuza_ai look and feel. Streamlit reads this from the folder it is started in
+# Ihuza AI look and feel. Streamlit reads this from the folder it is started in
 # (the repository root, locally, on Streamlit Community Cloud and in Docker).
 #
 # Palette: hills green (primary), lake blue, sun yellow, deep ink, on warm paper.

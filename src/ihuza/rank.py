@@ -165,7 +165,13 @@ class IhuzaModel:
             self._terms_cache = self.prof.vectorizer.get_feature_names_out()
         return self._terms_cache
 
-    def vectorize(self, text: str) -> sparse.csr_matrix:
+    def vectorize(self, text: str, expand: bool = False) -> sparse.csr_matrix:
+        """TF-IDF vector of a request. expand=True adds English equivalents of known
+        Kinyarwanda / French product words (lexicon.py); used for typed requests only, so
+        tender texts are matched exactly as in the evaluation."""
+        if expand:
+            from ihuza.lexicon import expand as _expand
+            text = _expand(text)[0]
         return self.prof.vectorizer.transform([clean_text(text)]).tocsr()
 
     # ---- tender -> suppliers
@@ -175,17 +181,17 @@ class IhuzaModel:
     ACTIVE_YEARS = 2           # ... and seen bidding in the last 2 years
 
     def rank_suppliers(self, text: str, buyer_id: str | None = None, k: int = 5,
-                       mode: str = "standard", woman_led_only: bool = False) -> list[dict]:
+                       mode: str = "standard", woman_led_only: bool = False,
+                       expand: bool = False) -> list[dict]:
         """Top-k suppliers for a tender text.
 
         mode="standard"       tuned weights (text + history), all known suppliers
-        mode="new_suppliers"  relevance only (text + categories), among recently active suppliers with
-                              0-3 past wins: history favours incumbents, and the 2025 test
-                              showed text alone finds emerging winners better
+        mode="new_suppliers"  only recently active suppliers with 0-3 past wins (history
+                              favours incumbents), scored with EMERGING_WEIGHTS
         """
         if mode not in self.MODES:
             raise ValueError(f"mode must be one of {self.MODES}")
-        q = self.vectorize(text)
+        q = self.vectorize(text, expand)
         if q.nnz == 0:
             return []
         p = self.prof
@@ -195,8 +201,10 @@ class IhuzaModel:
         if mode == "standard":
             score = combine(f, self.weights)[0]
         else:
-            # emerging firms have little history, so rank on relevance alone
-            score = rel.copy()
+            # emerging firms have little history, so rank on relevance (+ the weights in
+            # EMERGING_WEIGHTS, chosen on 2024; see reports/evaluation.md)
+            ew = self.weights if self.EMERGING_WEIGHTS == "standard" else self.EMERGING_WEIGHTS
+            score = combine(f, ew)[0] if ew else rel.copy()
             keep = (p.n_wins <= self.EMERGING_MAX_WINS) & \
                    (p.last_year >= p.cutoff_year - self.ACTIVE_YEARS + 1)
             score[~keep] = -np.inf
@@ -270,6 +278,50 @@ class IhuzaModel:
         s = "; ".join(parts) or "similar wording to its past bids"
         return s[0].upper() + s[1:] + "."
 
+    # Emerging-supplier view scoring, chosen on 2024 among 5 variants (reports/evaluation.md):
+    # "standard" = the tuned weights, applied within the emerging pool; None = relevance only.
+    # 2025: 23.9% vs 23.3% Hit@5 for relevance only (difference not significant).
+    EMERGING_WEIGHTS: dict | str | None = "standard"
+
+    # ---- business description -> buyers (cold start: no procurement history needed)
+    # chosen on 2024 (reports/evaluation.md): 2025 proxy Hit@5 47.2% vs 11.3% for the
+    # buyers with most tenders
+    BUSINESS_RELATED_MIN = 0.10   # a buyer must have run at least one past tender this close
+    BUSINESS_WEIGHTS = {"sim": 1.0, "cat": 0.0, "related": 0.05}
+
+    def rank_buyers_for_text(self, text: str, k: int = 5, expand: bool = True) -> list[dict]:
+        """Public buyers for a business that describes what it supplies. Uses only the
+        request words, the product categories guessed from them and the buyers' past
+        tenders; no supplier history, location or capacity. A buyer is returned only if it
+        ran at least one past goods tender whose wording is close to the description, so
+        weak descriptions get fewer (or no) suggestions instead of made-up ones."""
+        q = self.vectorize(text, expand)
+        if q.nnz == 0:
+            return []
+        p = self.prof
+        w = self.BUSINESS_WEIGHTS
+        sim = (p.P_buy @ q.T).toarray().ravel()
+        if getattr(p, "K", None) is not None and w.get("cat"):
+            from ihuza.profiles import infer_categories
+            cq = infer_categories(p, q)
+            sim = sim + w["cat"] * (p.P_bcat @ cq.T).toarray().ravel()
+        tsim = (p.X @ q.T).toarray().ravel()
+        close = tsim >= self.BUSINESS_RELATED_MIN
+        tb = p.tender_buyer
+        related = np.bincount(tb[close & (tb >= 0)], minlength=len(p.buyer_ids))
+        score = sim + w.get("related", 0.0) * np.log1p(related)
+        score[(related == 0) | (self._buyer_sizes() < self.MIN_BUYER_TENDERS)] = -np.inf
+        top = [j for j in np.argsort(-score)[:k] if np.isfinite(score[j])]
+        out = []
+        for j in top:
+            bid = p.buyer_ids[j]
+            out.append({"buyer_id": bid, "name": self.buyer_names.get(bid, bid),
+                        "score": round(float(score[j]), 4),
+                        "similarity": round(float(sim[j]), 3),
+                        "related_tenders": int(related[j]),
+                        "terms": self._shared_term_list(p.P_buy[j], q)})
+        return out
+
     # ---- supplier -> buyers
     def rank_buyers(self, supplier_id: str, k: int = 5) -> list[dict]:
         i = self._sidx().get(supplier_id)
@@ -303,10 +355,11 @@ class IhuzaModel:
                         "past_wins": wins, "past_bids": bids, "reason": reason})
         return out
 
-    def _shared_terms(self, a, b, k: int = 3) -> str:
+    def _shared_term_list(self, a, b, k: int = 3) -> list[str]:
+        """Strongest meaningful words present in both a and b."""
         ov = a.multiply(b).tocsr()
         if not ov.nnz:
-            return "related items"
+            return []
         terms = self._terms()
         picked: list[str] = []
         for j in np.argsort(-ov.data):
@@ -315,6 +368,10 @@ class IhuzaModel:
                 picked.append(t)
             if len(picked) == k:
                 break
+        return picked
+
+    def _shared_terms(self, a, b, k: int = 3) -> str:
+        picked = self._shared_term_list(a, b, k)
         return ", ".join(f"'{t}'" for t in picked) or "related items"
 
     def __getstate__(self):   # don't pickle caches

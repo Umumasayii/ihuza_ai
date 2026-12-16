@@ -1,6 +1,6 @@
 # Deployment
 
-Ihuza_ai ships as **one Docker container**. By default it serves the Streamlit dashboard, which
+Ihuza AI ships as **one Docker container**. By default it serves the Streamlit dashboard, which
 runs the FastAPI app in the same process. With `SERVICE=api`, it serves only the FastAPI service.
 
 | Piece | File |
@@ -8,7 +8,7 @@ runs the FastAPI app in the same process. With `SERVICE=api`, it serves only the
 | Container recipe | `Dockerfile` (python:3.11-slim, non-root user, health check, port `$PORT`, default 7860) |
 | Pinned runtime packages | `requirements-deploy.txt` (exact versions: the model is a pickle) |
 | What goes in the image | code (`src/ihuza`, `api`, `app`), `artifacts/` (model 38 MB, metadata, SQLite db), one figure. **No raw data** |
-| Bundle builder | `scripts/make_space.py` -> `dist/hf_space/` (40 MB, empty feedback/log tables) |
+| Bundle builder | `scripts/make_space.py` -> `dist/hf_space/` (about 55 MB; reference data only, no feedback) |
 | Deploy script | `scripts/deploy_space.py` (Hugging Face Spaces) |
 
 ## 1. Build the artifacts (once, or after retraining)
@@ -67,14 +67,18 @@ installed, the same packages and start commands as the image:
 
 - Health and version: `GET /health`, `GET /version` (model version, weights, test metrics).
 - Monitoring: `GET /monitoring`, and the dashboard's *Feedback & monitoring* tab.
-- Reproducible start: the commands above. Tests: `python -m pytest -q` (26 tests).
+- Reproducible start: the commands above. Tests: `python -m pytest -q` (93 tests).
 
 ## Limits of this deployment
 
-- **Feedback is not permanent on a free Space.** The SQLite file is reset when the Space
-  restarts. For lasting feedback, download it before restarting, or move the `feedback` table
-  to a hosted database.
-- **Demo service.** There is no login and no rate limiting. A real government deployment needs
-  authentication, TLS on its own domain, rate limits, and a data-protection review.
+- **Feedback is not permanent on a free host.** Feedback and the request log live in
+  `data/runtime/feedback.db` (`IHUZA_FEEDBACK_DB`), apart from the shipped reference data,
+  and are reset when the host restarts. Download them from *Feedback -> Administrator* before
+  restarting, or point `IHUZA_FEEDBACK_DB` at persistent storage.
+- **Admin access.** Set `IHUZA_ADMIN_TOKEN` (environment variable, Space secret or Streamlit
+  secret). Without it, comments, export and monitoring stay closed.
+- **Demo service.** Optional rate limit: `IHUZA_RATE_LIMIT` (requests per minute per client).
+  A real government deployment also needs user accounts, TLS on its own domain and a
+  data-protection review.
 - **Licence.** The model and database are derived from CC BY-NC-SA 4.0 data, so the Space
   carries the same licence, with credit to RPPA. Non-commercial use only.

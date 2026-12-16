@@ -175,23 +175,29 @@ def _short_buyer(name: str) -> str:
 
 
 def build_descriptions(tenders, winners, bidders, items, sup) -> pd.Series:
-    """One-paragraph company description per supplier, built only from facts in the records
-    (the open data has no company descriptions):
-      - main products: UNSPSC product titles of the tenders it bid on (x1) or won (x3), each
-        tender's items weighted by their share of that tender (so a big mixed tender does not
-        dominate)
-      - wins, bids, years active; main buyers by wins; woman-led; country if not Rwanda."""
+    """One-line company profile per supplier, built only from facts in the records
+    (the open data has no company descriptions).
+
+    Careful wording: tenders often mix several products in lots, and the data does not say
+    which lot a firm won. So a profile never says a firm "sells" something; it says which
+    products the tenders it WON (or, with no wins, BID on) included:
+      - products: UNSPSC titles of those tenders, each tender's items weighted by their
+        share of the tender (so one big mixed tender does not dominate)
+      - wins and tenders taken part in, since the first year; main buyers by wins;
+        woman-led tag; country if not Rwanda; last active year."""
     it = items[items.title.str.len() > 2][["ocid", "title"]]
     share = it.groupby(["ocid", "title"]).size().rename("n").reset_index()
     share["share"] = share.n / share.groupby("ocid").n.transform("sum")
-    part = pd.concat([bidders[["ocid", "supplier_id"]].assign(w=1.0),
-                      winners[["ocid", "supplier_id"]].assign(w=3.0)])
-    prod = part.merge(share[["ocid", "title", "share"]], on="ocid")
-    prod["score"] = prod.w * prod.share
-    top = (prod.groupby(["supplier_id", "title"]).score.sum().reset_index()
-               .sort_values(["supplier_id", "score"], ascending=[True, False]))
-    products = top.groupby("supplier_id").title.agg(lambda s: _join(
-        list(dict.fromkeys(_short_product(t) for t in s.head(4)))[:2]))
+
+    def top_products(part: pd.DataFrame) -> pd.Series:
+        prod = part[["ocid", "supplier_id"]].drop_duplicates().merge(
+            share[["ocid", "title", "share"]], on="ocid")
+        top = (prod.groupby(["supplier_id", "title"]).share.sum().reset_index()
+                   .sort_values(["supplier_id", "share"], ascending=[True, False]))
+        return top.groupby("supplier_id").title.agg(lambda s: _join(
+            list(dict.fromkeys(_short_product(t) for t in s.head(4)))[:2]))
+
+    won_products, bid_products = top_products(winners), top_products(bidders)
 
     bnames = tenders.drop_duplicates("ocid").set_index("ocid").buyer_name
     wb = winners.assign(buyer=winners.ocid.map(bnames)).groupby(["supplier_id", "buyer"]).size()
@@ -202,19 +208,21 @@ def build_descriptions(tenders, winners, bidders, items, sup) -> pd.Series:
     out = {}
     for sid, r in sup.set_index("supplier_id").iterrows():
         parts = []
-        if sid in products.index and products[sid]:
-            parts.append(f"Sells mainly {products[sid]}")
         w, b = int(r.n_wins), int(r.n_bids)
-        parts.append(f"{w} win{'s' if w != 1 else ''} and {b} bid{'s' if b != 1 else ''} "
-                     f"since {r.first_year}")
+        if w and sid in won_products.index and won_products[sid]:
+            parts.append(f"Won tenders that included {won_products[sid]}")
+        elif sid in bid_products.index and bid_products[sid]:
+            parts.append(f"Bid on tenders that included {bid_products[sid]}")
+        parts.append(f"{w} win{'s' if w != 1 else ''} from {b} tender{'s' if b != 1 else ''} "
+                     f"taken part in since {r.first_year}")
         if sid in buyers.index:
-            parts.append(f"main buyers: {buyers[sid]}")
+            parts.append(f"won most often from {buyers[sid]}")
         if r.woman_led:
-            parts.append("woman-led")
+            parts.append("tagged woman-led")
         c = country.get(sid)
         if isinstance(c, str) and c != "RWA":
-            parts.append(f"based in {COUNTRIES.get(c, c)}")
-        parts.append(f"active in {r.last_year}")
+            parts.append(f"registered in {COUNTRIES.get(c, c)}")
+        parts.append(f"last active {r.last_year}")
         out[sid] = "; ".join(parts)
     return pd.Series(out, name="description")
 

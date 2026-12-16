@@ -1,1 +1,1 @@
-"""Ihuza_ai prediction API (FastAPI)."""
+"""Ihuza AI prediction API (FastAPI)."""

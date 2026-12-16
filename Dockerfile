@@ -1,9 +1,11 @@
-# Ihuza_ai container: dashboard (default) or API only.
+# Ihuza AI container: dashboard (default) or API only.
 #   docker build -t ihuza-ai:1.0 .
 #   docker run --rm -p 7860:7860 ihuza-ai:1.0                        -> dashboard
 #   docker run --rm -p 7860:7860 -e SERVICE=api ihuza-ai:1.0         -> FastAPI (/docs)
-# Needs artifacts/ihuza_model.joblib, artifacts/metadata.json, artifacts/ihuza.db
-# (scripts/train_model.py and scripts/build_db.py). No raw data goes into the image.
+# Needs artifacts/ihuza_model.joblib, metadata.json, ihuza.db, evidence.joblib
+# (scripts/train_model.py, build_db.py, build_evidence.py). Feedback is written to
+# data/runtime/feedback.db inside the container (IHUZA_FEEDBACK_DB); set IHUZA_ADMIN_TOKEN
+# to open the admin endpoints. No raw data goes into the image.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
@@ -21,9 +23,11 @@ COPY --chown=user src/ihuza/ src/ihuza/
 COPY --chown=user api/ api/
 COPY --chown=user app/ app/
 COPY --chown=user .streamlit/config.toml .streamlit/
-COPY --chown=user artifacts/ihuza_model.joblib artifacts/metadata.json artifacts/ihuza.db artifacts/
+COPY --chown=user artifacts/ihuza_model.joblib artifacts/metadata.json artifacts/ihuza.db \
+     artifacts/evidence.joblib artifacts/
 COPY --chown=user reports/fig_hit_at_5.png reports/
 
+RUN mkdir -p data/runtime && chown user data/runtime
 USER user
 EXPOSE 7860
 

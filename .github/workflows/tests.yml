@@ -1,0 +1,29 @@
+# Runs the API, model and scenario tests on every push and pull request.
+# Uses only committed artifacts (model, metadata, reference database, evidence index);
+# raw and processed data are never in the repository.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-deploy.txt
+      - name: Install
+        run: pip install -r requirements-deploy.txt pytest
+      - name: Test
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/src
+        run: python -m pytest -q

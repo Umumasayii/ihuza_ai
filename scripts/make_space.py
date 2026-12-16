@@ -16,6 +16,7 @@ OUT = ROOT / "dist" / "hf_space"
 FILES = [
     "Dockerfile", ".dockerignore", "requirements-deploy.txt", ".streamlit/config.toml",
     "artifacts/ihuza_model.joblib", "artifacts/metadata.json", "artifacts/ihuza.db",
+    "artifacts/evidence.joblib",
     "reports/fig_hit_at_5.png",
 ]
 DIRS = ["src/ihuza", "api", "app"]
@@ -32,7 +33,7 @@ license: cc-by-nc-sa-4.0
 short_description: Match Rwandan suppliers (SMEs) with public buyers
 ---
 
-# Ihuza_ai: connecting Rwandan suppliers and public buyers
+# Ihuza AI: connecting Rwandan suppliers and public buyers
 
 *Ihuza* means "to connect" in Kinyarwanda. This app ranks and explains suitable suppliers for a
 public tender, and suitable public buyers for a supplier, using Rwanda's open procurement data
