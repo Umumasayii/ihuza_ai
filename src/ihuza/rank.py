@@ -43,6 +43,13 @@ EXPLAIN_SKIP = {
     "related", "different", "assorted", "according", "attached", "document", "tender",
     "re-advertisement", "readvertisement", "advertisement", "re-advertised", "re-advertise",
     "readvertised", "re-tender", "retender",
+    # places and colours say nothing about what is sold
+    "rwanda", "rwandan", "kigali", "province", "provincial", "northern", "southern", "eastern",
+    "western", "nyarugenge", "gasabo", "kicukiro", "nyanza", "gisagara", "nyaruguru", "huye",
+    "nyamagabe", "ruhango", "muhanga", "kamonyi", "karongi", "rutsiro", "rubavu", "nyabihu",
+    "ngororero", "rusizi", "nyamasheke", "rulindo", "gakenke", "musanze", "burera", "gicumbi",
+    "rwamagana", "nyagatare", "gatsibo", "kayonza", "kirehe", "ngoma", "bugesera",
+    "blue", "red", "green", "yellow", "grey", "gray", "brown", "orange", "pink", "purple",
 }
 
 

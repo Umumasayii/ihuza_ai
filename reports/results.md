@@ -37,7 +37,7 @@ Group rows count a hit only if a winner *from that group* is in the top k.
 
 ## Supplier -> buyer direction
 
-For the 611 known suppliers that won in 2025, a buyer they actually won from is in their top-5 suggested buyers **46.6%** of the time. For the 442 that won from a buyer new to them, that new buyer is in the top 5 11.8% of the time.
+For the 611 known suppliers that won in 2025, a buyer they actually won from is in their top-5 suggested buyers **46.6%** of the time. For the 442 that won from a buyer new to them, that new buyer is in the top 5 12.0% of the time.
 
 ## What this means
 

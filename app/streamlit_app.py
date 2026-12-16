@@ -255,6 +255,11 @@ with tab_f:
     if fb["recent_comments"]:
         st.dataframe(pd.DataFrame(fb["recent_comments"]), hide_index=True,
                      use_container_width=True)
+    if fb["total"]:
+        rows = pd.DataFrame(api.get("/feedback/export"))
+        st.download_button("⬇️ Download all feedback (CSV)", rows.to_csv(index=False),
+                           "ihuza_feedback.csv", "text/csv")
+        st.caption("Save it after each test session: a free host resets this list on restart.")
     st.subheader("Service monitoring")
     mon = api.get("/monitoring")
     if mon["requests"]:

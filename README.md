@@ -6,7 +6,8 @@ Built for the Government of Rwanda "AI for Public Good Challenge", use case #13 
 
 > The AI only suggests; a person decides.
 
-**Status:** model, evaluation, API and dashboard working; Docker deployment ready (see [docs/deployment.md](docs/deployment.md)).
+**Status:** model, evaluation, API, dashboard and 27 tests working; Docker deployment ready (see [docs/deployment.md](docs/deployment.md)); demo script and user-testing plan in [docs/](docs/).
+Full write-up: [reports/Ihuza_ai_Project_Report.pdf](reports/Ihuza_ai_Project_Report.pdf).
 
 ## Data
 Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0
@@ -20,6 +21,8 @@ pip install -e .               # installs the ihuza package from src/
 python scripts/build_data.py   # raw CSVs -> data/processed/*.parquet + reports/data_summary.md (~1 min)
 python scripts/train_model.py  # tune on 2024, test on 2025, save artifacts/ + reports/results.md (~4 min)
 python scripts/build_db.py     # SQLite: suppliers, buyers, unseen 2026 tenders, feedback (~40 s)
+python scripts/check_2026.py   # deployed model on unseen 2026 tenders -> reports/check_2026.md
+python scripts/make_report_pdf.py   # -> reports/Ihuza_ai_Project_Report.pdf
 ```
 
 ## Dashboard
@@ -44,7 +47,7 @@ $env:IHUZA_API_URL = "http://127.0.0.1:8000"; streamlit run app/streamlit_app.py
 
 ```powershell
 uvicorn api.main:app --reload      # then open http://127.0.0.1:8000/docs
-python -m pytest -q                # 26 functional and edge-case tests
+python -m pytest -q                # 27 functional and edge-case tests
 ```
 
 | Endpoint | What it does |
@@ -54,6 +57,7 @@ python -m pytest -q                # 26 functional and edge-case tests
 | `POST /match/tender` | Tender (`ocid` or free `text`, optional `buyer_id`) -> top-k suppliers, each with a one-line reason. `mode: "new_suppliers"` ranks only active firms with 0-3 past wins; `woman_led_only` filters |
 | `POST /match/supplier` | Supplier -> top-k public buyers, each with a reason |
 | `POST /feedback`, `GET /feedback/summary` | Officer marks a suggestion helpful / not helpful (stored in SQLite) |
+| `GET /feedback/export` | All feedback with readable names (to save it before a free host restarts) |
 | `GET /monitoring` | Requests, latency and errors per endpoint |
 
 Example:
@@ -68,7 +72,9 @@ and rate limits. It only loads its own model file: never load `.joblib` files fr
 
 Results (2025 hold-out, 1,584 goods tenders): Ihuza puts the real winner in its top 5 for
 34% of tenders, against 6% for a popularity baseline and 13% for "past winners with this
-buyer". Details in [reports/results.md](reports/results.md).
+buyer". On 1,180 goods tenders from 2026 that the deployed model has never seen, it is 28%
+against 5% and 12% ([reports/check_2026.md](reports/check_2026.md)). Details in
+[reports/results.md](reports/results.md).
 
 Scope: goods tenders, 2018-2025 (train 2018-2024, test 2025). Tables and known data issues
 are described in [docs/data_dictionary.md](docs/data_dictionary.md); quick statistics in
@@ -87,3 +93,11 @@ python scripts/deploy_space.py YOUR-HF-USERNAME/ihuza-ai   # after `hf auth logi
 ```
 
 Full steps, local Docker commands, test evidence and limits: [docs/deployment.md](docs/deployment.md).
+
+## Demo and user testing
+
+- [docs/demo_script.md](docs/demo_script.md): the 2-minute demo, with checked examples and likely questions.
+- [docs/user_feedback.md](docs/user_feedback.md): who to test with, the session script, and the
+  feedback log (feedback -> decision -> change).
+- Save feedback from the app: *Feedback & monitoring* tab -> **Download all feedback (CSV)**, then
+  `python scripts/export_feedback.py --csv ihuza_feedback.csv` -> `reports/feedback_log.md`.

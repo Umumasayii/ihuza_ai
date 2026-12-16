@@ -170,6 +170,25 @@ def feedback_summary(con) -> dict:
             "by_kind": [dict(x) for x in by_kind], "recent_comments": [dict(x) for x in recent]}
 
 
+def export_feedback(con) -> list[dict]:
+    """All feedback, oldest first, with readable names. No personal data is stored."""
+    rows = con.execute("""
+        SELECT f.id, f.created_at, f.kind, f.rank, f.vote, f.comment, f.model_version,
+               f.query_id,
+               CASE WHEN f.kind = 'tender' THEN COALESCE(t.title, 'free-text request')
+                    ELSE s2.display_name END AS query,
+               f.suggested_id,
+               CASE WHEN f.kind = 'tender' THEN s.display_name ELSE b.buyer_name END
+                    AS suggested
+        FROM feedback f
+        LEFT JOIN open_tenders t ON f.kind = 'tender' AND t.ocid = f.query_id
+        LEFT JOIN suppliers s   ON f.kind = 'tender' AND s.supplier_id = f.suggested_id
+        LEFT JOIN suppliers s2  ON f.kind = 'supplier' AND s2.supplier_id = f.query_id
+        LEFT JOIN buyers b      ON f.kind = 'supplier' AND b.buyer_id = f.suggested_id
+        ORDER BY f.id""").fetchall()
+    return [dict(r) for r in rows]
+
+
 def log_request(con, endpoint: str, status: int, ms: float, model_version: str | None) -> None:
     con.execute("INSERT INTO request_log (ts, endpoint, status, ms, model_version) "
                 "VALUES (?, ?, ?, ?, ?)", (now(), endpoint, status, round(ms, 1), model_version))

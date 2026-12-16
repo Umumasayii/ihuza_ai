@@ -262,6 +262,13 @@ def feedback_summary():
         return db.feedback_summary(con)
 
 
+@app.get("/feedback/export")
+def feedback_export():
+    """Every feedback item, so it can be saved before a free host restarts."""
+    with db.connect(state["db"]) as con:
+        return db.export_feedback(con)
+
+
 @app.get("/monitoring")
 def monitoring():
     with db.connect(state["db"]) as con:

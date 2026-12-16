@@ -138,6 +138,7 @@
     }
   },
   "n_suppliers": 4909,
+  "n_candidates_test": 4390,
   "n_buyers": 231,
   "data_source": "Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0",
   "disclaimer": "Suggestions only; a procurement officer decides."

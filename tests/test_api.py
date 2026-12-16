@@ -162,6 +162,17 @@ def test_feedback_roundtrip(client, known_supplier):
     assert after["helpful"] >= 1
 
 
+def test_feedback_export(client, known_supplier):
+    client.post("/feedback", json={"kind": "tender", "query_id": "text:export",
+                                   "suggested_id": known_supplier["supplier_id"],
+                                   "rank": 2, "vote": -1, "comment": "Wrong sector"})
+    rows = client.get("/feedback/export").json()
+    last = rows[-1]
+    assert last["comment"] == "Wrong sector" and last["vote"] == -1
+    assert last["suggested"]                      # readable supplier name joined in
+    assert not any(k in last for k in ("email", "phone", "contact"))
+
+
 def test_feedback_invalid_vote(client):
     r = client.post("/feedback", json={"kind": "tender", "query_id": "q", "suggested_id": "s",
                                        "rank": 1, "vote": 5})
