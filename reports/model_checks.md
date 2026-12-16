@@ -49,29 +49,41 @@ the top 5.
 removes the errors but loses real winners: 2024 Hit@5 38.1% → 33.4% (full) and
 28.7% → 20.4% (short). Category weights above 0.25 also lost winners.
 
-## 3. Results (2025 hold-out, 1,584 tenders; history 2018-2024)
+## 3. More unused data added (v2, second pass)
+
+| Data | Change | Why |
+|---|---|---|
+| `planning_rationale` (main.csv, 100% filled) | Added to each tender's text, after its description | A plain line from the procurement plan ('Supply of office furniture'), worded like what people type |
+| `relatedProcesses.csv` (plan ids) | A supplier's bids on tenders of the same procurement plan count once | 2,845 plans have more than one tender (a failed tender and its re-advertisement); 2,803 bids (3.8%) were counted twice. Wins are not changed: 866 plans have several awarded tenders (e.g. quarterly food) |
+| Company descriptions (new) | One line per supplier, built only from its records | The open data has no company descriptions. Example: *Sells mainly digital cameras and desktop computers; 60 wins and 243 bids since 2018; main buyers: RISA and RAB; active in 2025*. No contact data. Shown under each suggestion in the app and API |
+
+Re-tuned on 2024, the weight for "past wins with this buyer" fell to 0: a supplier's bids with a
+buyer (now without double counts) and its overall record carry that information.
+
+## 4. Results (2025 hold-out, 1,584 tenders; history 2018-2024)
 
 | Method | Full text Hit@5 | Short request Hit@5 | Off-category in top 5 (full / short) |
 |---|---:|---:|---:|
 | Popularity | 6.4% | 6.4% | 30.3% / 30.3% |
 | Incumbent | 12.9% | 12.9% | 17.9% / 17.9% |
-| v1 | **34.2%** | 25.9% | 4.5% / 11.6% |
-| v2 (ranking) | 33.0% | **27.3%** | 5.5% / 11.3% |
-| v2 as shown in the app (with filter) | 33.3% | 28.1% | **4.1% / 10.8%** |
+| v1 | **34.2%** | 26.5% | 4.7% / 11.7% |
+| v2, first pass (categories + filter) | 33.3% | **28.1%** | 4.1% / 10.8% |
+| **v2 final, as shown in the app** | 33.5% | 27.5% | **3.0% / 7.6%** |
 
 - **Off-category** = share of the top 5 with no past bid or win in any of the tender's real
   product families. This is a lenient check: busy general traders who bid on many mixed
   tenders count as on-topic.
-- On full tender texts v2 is 0.9 points below v1 (33.3% vs 34.2%); on short requests, which is
-  what people type, it is 2.2 points better (28.1% vs 25.9%).
-- Woman-led winners: 21.7% (v2) vs 20.5% (v1).
-- Supplier → buyer suggestions: 50.4% vs 46.6% (a buyer the supplier really won from is in its
-  top 5).
+- **Wrong-trade suggestions:** the final v2 has about a third fewer than v1 (full 4.7% → 3.0%,
+  short 11.7% → 7.6%).
+- **Finding the real winner:** v2 is level with v1 (33.5% vs 34.2% full, 27.5% vs 26.5% short).
+  MRR: 0.254 vs 0.255 full, 0.203 vs 0.197 short.
+- **Supplier → buyers:** a buyer the supplier really won from is in its top 5 47.6% of the time
+  (v1 46.6%). A buyer *new* to the supplier, the useful case for SMEs: **18.1%** (v1 12.0%).
 
-**2026 out-of-time check** (1,180 awarded tenders the model never saw): v2 **28.9%** Hit@5 vs
-v1 28.0%, popularity 5.0%, incumbent 11.6%.
+**2026 out-of-time check** (1,180 awarded tenders the model never saw): v2 **28.3%** Hit@5,
+v1 28.6%, popularity 5.0%, incumbent 11.6%. MRR 0.205 vs 0.198.
 
-## 4. Everyday requests, before and after
+## 5. Everyday requests, before and after
 
 | Request | v1 top 5 included | v2 |
 |---|---|---|
@@ -82,9 +94,9 @@ v1 28.0%, popularity 5.0%, incumbent 11.6%.
 | cement | AMAHIRWE MEZA (7% match, history only) | cement and building suppliers |
 
 `tests/test_model_quality.py` runs these requests on every test run (33 checks), so the
-errors cannot come back unnoticed. Full suite: 60 tests passing.
+errors cannot come back unnoticed. Full suite: 63 tests passing.
 
-## 5. Remaining limits
+## 6. Remaining limits
 
 - **Mixed tenders (error 4) are reduced, not solved.** The data does not link winners to
   lots, so a firm that won one lot is still linked to the whole tender.
@@ -92,5 +104,7 @@ errors cannot come back unnoticed. Full suite: 60 tests passing.
   category. The filter then uses words only. More words give better suggestions.
 - **The filter hides some real winners** that matched poorly (12% for full texts, 26% for
   short requests). Most were ranked far down anyway, so Hit@5 did not drop.
+- **Descriptions** list the products of the tenders a firm took part in; for a firm that
+  mostly bid on big mixed tenders they can name an odd product.
 - **New firms and the 13% cold start** (winners never seen before) are still out of reach.
 - The AI only suggests; a procurement officer decides.

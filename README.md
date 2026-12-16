@@ -6,7 +6,7 @@ Built for the Government of Rwanda "AI for Public Good Challenge", use case #13 
 
 > The AI only suggests; a person decides.
 
-**Status:** model v2, evaluation, API, dashboard and 60 tests working; Docker deployment ready (see [docs/deployment.md](docs/deployment.md)); demo script and user-testing plan in [docs/](docs/).
+**Status:** model v2, evaluation, API, dashboard and 63 tests working; Docker deployment ready (see [docs/deployment.md](docs/deployment.md)); demo script and user-testing plan in [docs/](docs/).
 Full write-up: [reports/Ihuza_ai_Project_Report.pdf](reports/Ihuza_ai_Project_Report.pdf).
 
 ## Data
@@ -47,7 +47,7 @@ $env:IHUZA_API_URL = "http://127.0.0.1:8000"; streamlit run app/streamlit_app.py
 
 ```powershell
 uvicorn api.main:app --reload      # then open http://127.0.0.1:8000/docs
-python -m pytest -q                # 60 tests: API, edge cases, wrong-trade suggestions
+python -m pytest -q                # 63 tests: API, edge cases, wrong-trade suggestions
 ```
 
 | Endpoint | What it does |
@@ -71,15 +71,17 @@ The API is a local demo service. A public deployment would also need TLS, authen
 and rate limits. It only loads its own model file: never load `.joblib` files from unknown sources.
 
 Results (2025 hold-out, 1,584 goods tenders, model v2): Ihuza puts the real winner in its top 5
-for 33% of tenders from the full tender text and 28% from a short request, against 6% for a
+for 34% of tenders from the full tender text and 27% from a short request, against 6% for a
 popularity baseline and 13% for "past winners with this buyer". On 1,180 goods tenders from
-2026 that the deployed model has never seen, it is 29% against 5% and 12%
+2026 that the deployed model has never seen, it is 28% against 5% and 12%
 ([reports/check_2026.md](reports/check_2026.md)). Details in
 [reports/results.md](reports/results.md).
 
 v2 adds product categories (UNSPSC codes from `tender_items.csv`) and a relevance filter, so a
 busy supplier from another trade can no longer appear on its history alone (v1 suggested
-pharmacies for 'tablet'). Errors found, fixes and trade-offs:
+pharmacies for 'tablet'). It also uses the procurement-plan line of each tender, counts bids on
+re-advertised tenders once, and gives every supplier a one-line description built from its
+records. Errors found, fixes and trade-offs:
 [reports/model_checks.md](reports/model_checks.md).
 
 Scope: goods tenders, 2018-2025 (train 2018-2024, test 2025). Tables and known data issues

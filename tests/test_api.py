@@ -191,3 +191,28 @@ def test_monitoring_records_requests(client):
     assert r.status_code == 200
     endpoints = {row["endpoint"] for row in r.json()["requests"]}
     assert "GET /health" in endpoints
+
+
+def test_suggestions_carry_company_descriptions(client):
+    r = client.post("/match/tender", json={"text": "supply of laptops and printers", "k": 5})
+    assert r.status_code == 200
+    for s in r.json()["suggestions"]:
+        d = s["description"]
+        assert d and "bid" in d, s
+
+
+def test_supplier_match_has_description(client, known_supplier):
+    r = client.post("/match/supplier", json={"supplier_id": known_supplier["supplier_id"], "k": 3})
+    assert r.status_code == 200
+    d = r.json()["description"]
+    assert " since " in d and "active in" in d, d
+
+
+def test_descriptions_hold_no_contact_data(client):
+    import re
+    import sqlite3
+    from api.main import state
+    con = sqlite3.connect(state["db"])
+    rows = [d for (d,) in con.execute("SELECT description FROM suppliers")]
+    assert rows and all(isinstance(d, str) for d in rows)
+    assert not [d for d in rows if "@" in d or re.search(r"\+?\d{3}[ -]?\d{3}[ -]?\d{3}", d)]

@@ -107,7 +107,10 @@ def build_suppliers(tenders, winners, bidders) -> pd.DataFrame:
     sup["clean_name"] = sup.display_name.map(clean_name)
     sup["is_company"] = sup.clean_name.map(is_company)
     sup["woman_led"] = sup.index.isin(woman_led_ids())
-    sup["n_bids"] = bidders.groupby("supplier_id").size().reindex(sup.index).fillna(0).astype(int)
+    # bids on re-advertisements of the same purchase (same plan) count once
+    plan = bidders.ocid.map(tenders.set_index("ocid").plan_id).fillna(bidders.ocid)
+    sup["n_bids"] = (bidders.assign(plan=plan).groupby("supplier_id").plan.nunique()
+                     .reindex(sup.index).fillna(0).astype(int))
     sup["n_wins"] = winners.groupby("supplier_id").size().reindex(sup.index).fillna(0).astype(int)
     sup.index.name = "supplier_id"
     cols = ["display_name", "clean_name", "is_company", "woman_led",
@@ -122,10 +125,106 @@ def build_buyers(tenders) -> pd.DataFrame:
                    .reset_index().sort_values("n_tenders", ascending=False))
 
 
+COUNTRIES = {"KEN": "Kenya", "UGA": "Uganda", "TZA": "Tanzania", "BDI": "Burundi",
+             "COD": "DR Congo", "IND": "India", "CHN": "China", "GBR": "United Kingdom",
+             "USA": "United States", "ZAF": "South Africa", "DEU": "Germany", "FRA": "France",
+             "BEL": "Belgium", "NLD": "Netherlands", "ARE": "United Arab Emirates",
+             "TUR": "Turkey", "EGY": "Egypt", "ETH": "Ethiopia", "NGA": "Nigeria"}
+
+
+def supplier_countries() -> pd.Series:
+    """supplier_id -> country code from parties.csv (address_locality holds ISO-3 codes for
+    suppliers). Only the country is read: no contact data."""
+    path = CSV_DIR / "parties.csv"
+    if not path.exists():
+        return pd.Series(dtype=str)
+    p = pd.read_csv(path, usecols=["id", "roles", "address_locality"], dtype=str)
+    p = p[p.roles.fillna("").str.contains("supplier|tenderer") & p.address_locality.notna()]
+    p = p[p.address_locality.str.fullmatch(r"[A-Z]{3}")]
+    return p.groupby("id").address_locality.agg(lambda s: s.mode().iat[0])
+
+
+def _join(xs: list[str]) -> str:
+    xs = [x for x in xs if x]
+    return " and ".join(xs) if len(xs) <= 2 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+_FILLER = re.compile(r"\s+(or|and)\s+(related\s+)?(parts|accessories|supplies|equipment)"
+                     r"(\s+(or|and)\s+(parts|accessories|supplies))?$|\s*\(.*?\)", re.I)
+
+
+def _short_product(title: str) -> str:
+    """'Dental examination chairs or related parts or accessories' -> 'dental examination
+    chairs'; UNSPSC titles are long, the description needs the core noun."""
+    t = _FILLER.sub("", title).strip()
+    return t[:1].lower() + t[1:] if not t[:2].isupper() else t
+
+
+def _short_buyer(name: str) -> str:
+    """'RWANDA INFORMATION SOCIETY AUTHORITY (RISA)' -> 'RISA'; 'National Examination ...
+    Authority-NESA' -> 'NESA'; otherwise the name, shortened to 40 characters."""
+    name = re.sub(r"\s+", " ", name or "").strip()
+    m = re.search(r"\(([^()]{2,20})\)\s*$", name)
+    if m:
+        return m.group(1).strip()
+    m = re.search(r"[-\u2013]\s*([A-Za-z]{2,8})\s*$", name)
+    if m and len(name) > 25:
+        return m.group(1).upper()
+    t = name.title() if name.isupper() else name
+    return t if len(t) <= 40 else t[:39].rstrip() + "\u2026"
+
+
+def build_descriptions(tenders, winners, bidders, items, sup) -> pd.Series:
+    """One-paragraph company description per supplier, built only from facts in the records
+    (the open data has no company descriptions):
+      - main products: UNSPSC product titles of the tenders it bid on (x1) or won (x3), each
+        tender's items weighted by their share of that tender (so a big mixed tender does not
+        dominate)
+      - wins, bids, years active; main buyers by wins; woman-led; country if not Rwanda."""
+    it = items[items.title.str.len() > 2][["ocid", "title"]]
+    share = it.groupby(["ocid", "title"]).size().rename("n").reset_index()
+    share["share"] = share.n / share.groupby("ocid").n.transform("sum")
+    part = pd.concat([bidders[["ocid", "supplier_id"]].assign(w=1.0),
+                      winners[["ocid", "supplier_id"]].assign(w=3.0)])
+    prod = part.merge(share[["ocid", "title", "share"]], on="ocid")
+    prod["score"] = prod.w * prod.share
+    top = (prod.groupby(["supplier_id", "title"]).score.sum().reset_index()
+               .sort_values(["supplier_id", "score"], ascending=[True, False]))
+    products = top.groupby("supplier_id").title.agg(lambda s: _join(
+        list(dict.fromkeys(_short_product(t) for t in s.head(4)))[:2]))
+
+    bnames = tenders.drop_duplicates("ocid").set_index("ocid").buyer_name
+    wb = winners.assign(buyer=winners.ocid.map(bnames)).groupby(["supplier_id", "buyer"]).size()
+    wb = wb.reset_index(name="n").sort_values(["supplier_id", "n"], ascending=[True, False])
+    buyers = wb.groupby("supplier_id").buyer.agg(lambda b: _join([_short_buyer(x) for x in b.head(2)]))
+    country = supplier_countries()
+
+    out = {}
+    for sid, r in sup.set_index("supplier_id").iterrows():
+        parts = []
+        if sid in products.index and products[sid]:
+            parts.append(f"Sells mainly {products[sid]}")
+        w, b = int(r.n_wins), int(r.n_bids)
+        parts.append(f"{w} win{'s' if w != 1 else ''} and {b} bid{'s' if b != 1 else ''} "
+                     f"since {r.first_year}")
+        if sid in buyers.index:
+            parts.append(f"main buyers: {buyers[sid]}")
+        if r.woman_led:
+            parts.append("woman-led")
+        c = country.get(sid)
+        if isinstance(c, str) and c != "RWA":
+            parts.append(f"based in {COUNTRIES.get(c, c)}")
+        parts.append(f"active in {r.last_year}")
+        out[sid] = "; ".join(parts)
+    return pd.Series(out, name="description")
+
+
 def build_tables() -> dict[str, pd.DataFrame]:
     tenders, winners, bidders = read_table("tenders"), read_table("winners"), read_table("bidders")
-    out = {"suppliers": build_suppliers(tenders, winners, bidders),
-           "buyers": build_buyers(tenders)}
+    sup = build_suppliers(tenders, winners, bidders)
+    desc = build_descriptions(tenders, winners, bidders, read_table("items"), sup)
+    sup["description"] = sup.supplier_id.map(desc).fillna("")
+    out = {"suppliers": sup, "buyers": build_buyers(tenders)}
     for k, df in out.items():
         df.to_parquet(OUT / f"{k}.parquet", index=False)
         print(f"  saved {k}.parquet  {len(df):,} rows")
@@ -173,12 +272,22 @@ class Profiles:
 
 
 def _indicator(rows, cols, w, row_ids, col_ids) -> sparse.csr_matrix:
+    """w: one weight for all pairs, or one weight per pair."""
     ri, ci = pd.Index(row_ids).get_indexer(rows), pd.Index(col_ids).get_indexer(cols)
     ok = (ri >= 0) & (ci >= 0)
-    m = sparse.csr_matrix((np.full(ok.sum(), w, float), (ri[ok], ci[ok])),
+    wv = np.broadcast_to(np.asarray(w, float), ri.shape)[ok]
+    m = sparse.csr_matrix((wv, (ri[ok], ci[ok])),
                           shape=(len(row_ids), len(col_ids)))
     m.sum_duplicates()
     return m
+
+
+def plan_weights(bid: pd.DataFrame, tenders: pd.DataFrame) -> np.ndarray:
+    """Weight per bid row so that a supplier bidding on a tender and on its re-advertisement
+    (same procurement plan) counts as one bid, not two: 1 / (tenders of that plan it bid on)."""
+    plan = bid.ocid.map(tenders.set_index("ocid").plan_id).fillna(bid.ocid)
+    k = pd.Series(1, index=bid.index).groupby([bid.supplier_id, plan]).transform("size")
+    return (1.0 / k).to_numpy()
 
 
 def build_profiles(cutoff_year: int = TEST_YEAR - 1) -> Profiles:
@@ -194,7 +303,7 @@ def build_profiles(cutoff_year: int = TEST_YEAR - 1) -> Profiles:
     X = vec.fit_transform(t.text).tocsr()
 
     sid = np.array(sorted(set(bid.supplier_id) | set(win.supplier_id)))
-    W_bid = _indicator(bid.supplier_id, bid.ocid, 1.0, sid, tid)
+    W_bid = _indicator(bid.supplier_id, bid.ocid, plan_weights(bid, t), sid, tid)
     W_win = _indicator(win.supplier_id, win.ocid, 1.0, sid, tid)
     P_sup = normalize((BID_WEIGHT * W_bid + WIN_WEIGHT * W_win) @ X).tocsr()
     P_win = normalize(W_win @ X).tocsr()
@@ -203,7 +312,7 @@ def build_profiles(cutoff_year: int = TEST_YEAR - 1) -> Profiles:
     tb = pd.Index(bids_).get_indexer(t.buyer_id)
     B = _indicator(t.buyer_id, t.ocid, 1.0, bids_, tid)           # buyer x tender
     WB = (W_win @ B.T).toarray().astype(np.float32)                  # supplier x buyer wins
-    BB = (W_bid @ B.T).toarray().astype(np.float32)                  # supplier x buyer bids
+    BB = np.rint((W_bid @ B.T).toarray()).astype(np.float32)        # supplier x buyer bids
 
     years = t.year.to_numpy()
     seen = (W_bid + W_win).tocoo()
@@ -212,7 +321,7 @@ def build_profiles(cutoff_year: int = TEST_YEAR - 1) -> Profiles:
 
     prof = Profiles(cutoff_year, vec, tid, tb, X, sid, P_sup, P_win, W_win.tocsr(),
                     np.asarray(W_win.sum(1)).ravel().astype(int),
-                    np.asarray(W_bid.sum(1)).ravel().astype(int), last,
+                    np.rint(np.asarray(W_bid.sum(1)).ravel()).astype(int), last,
                     bids_, normalize(B @ X).tocsr(), WB, BB)
     add_categories(prof, read_table("items"), BID_WEIGHT * W_bid + WIN_WEIGHT * W_win, B)
     return prof

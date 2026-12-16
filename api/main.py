@@ -115,6 +115,8 @@ class SupplierSuggestion(BaseModel):
     last_active: int
     woman_led: bool | None = None
     is_company: bool | None = None
+    description: str | None = Field(
+        None, description="Company description built from its procurement records")
 
 
 class TenderMatch(BaseModel):
@@ -147,6 +149,7 @@ class BuyerSuggestion(BaseModel):
 class SupplierMatch(BaseModel):
     supplier_id: str
     name: str
+    description: str | None = None
     suggestions: list[BuyerSuggestion]
     model_version: str
     disclaimer: str = DISCLAIMER
@@ -228,8 +231,12 @@ def match_tender(body: TenderQuery):
     res = model.rank_suppliers(text, buyer_id, k=body.k, mode=body.mode,
                                woman_led_only=body.woman_led_only)
     if not res:
-        raise HTTPException(422, "no recognisable product words in the text; describe the "
-                                 "goods needed, e.g. 'maize flour and beans'")
+        raise HTTPException(422, "no supplier clearly matches; describe the goods needed "
+                                 "with product words, e.g. 'maize flour and beans'")
+    with db.connect(state["db"]) as con:
+        desc = db.get_descriptions(con, [r["supplier_id"] for r in res])
+    for r in res:
+        r["description"] = desc.get(r["supplier_id"])
     return TenderMatch(query_id=query_id, buyer_name=buyer_name, mode=body.mode,
                        suggestions=[SupplierSuggestion(rank=i + 1, **r) for i, r in enumerate(res)],
                        actual_winners=winners, model_version=model_version())
@@ -244,6 +251,7 @@ def match_supplier(body: SupplierQuery):
         raise HTTPException(404, f"supplier '{body.supplier_id}' not found")
     res = model.rank_buyers(body.supplier_id, k=body.k)
     return SupplierMatch(supplier_id=body.supplier_id, name=s["display_name"],
+                         description=s.get("description"),
                          suggestions=[BuyerSuggestion(rank=i + 1, **r) for i, r in enumerate(res)],
                          model_version=model_version())
 

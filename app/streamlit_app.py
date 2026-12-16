@@ -166,6 +166,9 @@ with tab_t:
                     tags.insert(0, ":green-background[actual winner]")
                 st.markdown(f"**#{s['rank']} {s['name']}**  ·  " + "  ·  ".join(tags))
                 st.write(s["reason"])
+                if s.get("description"):
+                    st.caption("About this company (from its procurement records): "
+                               + s["description"])
                 feedback_row("tender", res["query_id"], s["supplier_id"], s["rank"])
         st.caption(res["disclaimer"])
 
@@ -190,6 +193,9 @@ with tab_s:
     res = ss.get("sup_res")
     if res:
         st.markdown(f"**Top buyers for {res['name']}**")
+        if res.get("description"):
+            st.caption("About this company (from its procurement records): "
+                       + res["description"])
         for b in res["suggestions"]:
             with st.container(border=True):
                 pw = b["past_wins"]

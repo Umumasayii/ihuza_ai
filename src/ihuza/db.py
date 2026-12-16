@@ -127,6 +127,18 @@ def get_supplier(con, supplier_id: str) -> dict | None:
     return dict(r) if r else None
 
 
+def get_descriptions(con, supplier_ids: list[str]) -> dict:
+    if not supplier_ids:
+        return {}
+    try:
+        rows = con.execute(
+            f"SELECT supplier_id, description FROM suppliers WHERE supplier_id IN "
+            f"({','.join('?' * len(supplier_ids))})", supplier_ids).fetchall()
+    except sqlite3.OperationalError:          # database built before descriptions existed
+        return {}
+    return {r[0]: r[1] for r in rows if r[1]}
+
+
 def search_buyers(con, q: str = "", limit: int = 20) -> list[dict]:
     rows = con.execute("SELECT * FROM buyers WHERE UPPER(buyer_name) LIKE ? "
                        "ORDER BY n_tenders DESC LIMIT ?",

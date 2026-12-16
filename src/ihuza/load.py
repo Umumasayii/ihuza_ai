@@ -3,8 +3,8 @@
 Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0.
 
 Outputs (data/processed/):
-    tenders.parquet   ocid, year, buyer_id, buyer_name, text
-    items.parquet     ocid, t, code                    (one row per unique item line; code =
+    tenders.parquet   ocid, year, buyer_id, buyer_name, plan_id, text
+    items.parquet     ocid, t, code, title                    (one row per unique item line; code =
                                                         8-digit UNSPSC commodity, "" if unknown)
     winners.parquet   ocid, supplier_id, name          (one row per tender-winner pair)
     bidders.parquet   ocid, supplier_id, name          (one row per tender-bidder pair)
@@ -33,7 +33,8 @@ TEST_YEAR = 2025              # train = years before, test = this year
 MAX_ITEMS_PER_TENDER = 150   # cap unique item lines per tender, keeps text small
 
 NEEDED = ["main.csv", "awards_suppliers.csv", "tender_tenderers.csv", "tender_lots.csv",
-          "tender_items.csv", "parties_details_classifications.csv"]
+          "tender_items.csv", "parties_details_classifications.csv", "relatedProcesses.csv",
+          "parties.csv"]
 
 
 def ensure_extracted() -> None:
@@ -106,13 +107,15 @@ def load_item_lines(ocids: set[str]) -> pd.DataFrame:
                   .agg(lambda s: s.mode().iat[0]))
     it["code"] = it.classification_id.where(is_code, it.unit_name.map(title2code)).fillna("")
     it["t"] = [_item_text(d, u) for d, u in zip(it.description, it.unit_name)]
+    it["title"] = it.unit_name.fillna("").str.replace(_SPACE, " ", regex=True).str.strip()
     it = it[(it.t.str.len() > 2) & (it.t != "works items")].drop_duplicates(["main_ocid", "t"])
-    return it[["main_ocid", "t", "code"]].reset_index(drop=True)
+    return it[["main_ocid", "t", "code", "title"]].reset_index(drop=True)
 
 
 def load_tenders(years=YEARS, extra_cols: tuple = (), return_items: bool = False):
     cols = ["ocid", "buyer_id", "buyer_name", "tender_description", "tender_title",
-            "tender_mainProcurementCategory", "tender_tenderPeriod_startDate"]
+            "planning_rationale", "tender_mainProcurementCategory",
+            "tender_tenderPeriod_startDate"]
     m = pd.read_csv(CSV_DIR / "main.csv", usecols=cols, dtype=str)
     m = m[m.tender_mainProcurementCategory == CATEGORY].copy()
     m["year"] = pd.to_datetime(m.tender_tenderPeriod_startDate, errors="coerce", utc=True).dt.year
@@ -131,18 +134,37 @@ def load_tenders(years=YEARS, extra_cols: tuple = (), return_items: bool = False
     desc = m[["ocid", "tender_description"]].rename(columns={"ocid": "main_ocid",
                                                               "tender_description": "t"})
     desc["t"] = desc.t.map(clean_text)
+    # procurement-plan line ("Supply of office furniture"): filled for every tender and
+    # worded like a person's request
+    plan = m[["ocid", "planning_rationale"]].rename(columns={"ocid": "main_ocid",
+                                                             "planning_rationale": "t"})
+    plan["t"] = plan.t.map(clean_text)
     all_items = load_item_lines(set(m.ocid))
     items = all_items.groupby("main_ocid", sort=False).head(MAX_ITEMS_PER_TENDER)[["main_ocid", "t"]]
-    # order: tender description, then lots, then item lines
-    desc["order"], lot_parts["order"], items["order"] = 0, 1, 2
-    parts = pd.concat([desc, lot_parts, items])
+    # order: tender description, plan line, lots, item lines (the first part stays the
+    # description, which the short-request evaluation uses)
+    desc["order"], plan["order"], lot_parts["order"], items["order"] = 0, 1, 2, 3
+    parts = pd.concat([desc, plan, lot_parts, items])
     parts = parts[parts.t.str.len() > 0].drop_duplicates(["main_ocid", "t"])
     text = parts.sort_values("order", kind="stable").groupby("main_ocid").t.agg(" | ".join)
     m["text"] = m.ocid.map(text).fillna("")
+    m["plan_id"] = m.ocid.map(load_plan_ids(set(m.ocid))).fillna(m.ocid)
+    if "plan_id" not in extra_cols:
+        extra_cols = ("plan_id", *extra_cols)
     out = m[["ocid", "year", "buyer_id", "buyer_name", "text", *extra_cols]].reset_index(drop=True)
     if return_items:
         return out, all_items.rename(columns={"main_ocid": "ocid"})
     return out
+
+
+def load_plan_ids(ocids: set[str]) -> pd.Series:
+    """ocid -> procurement-plan id (relatedProcesses.csv, relationship 'planning').
+    Tenders sharing a plan id are attempts at the same purchase, e.g. a failed tender and its
+    re-advertisement."""
+    r = pd.read_csv(CSV_DIR / "relatedProcesses.csv",
+                    usecols=["identifier", "relationship", "main_ocid"], dtype=str)
+    r = r[(r.relationship == "planning") & r.main_ocid.isin(ocids)]
+    return r.drop_duplicates("main_ocid").set_index("main_ocid").identifier
 
 
 def load_pairs(fname: str, ocids) -> pd.DataFrame:
