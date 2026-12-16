@@ -1,0 +1,37 @@
+# Ihuza_ai look and feel. Streamlit reads this from the folder it is started in
+# (the repository root, locally, on Streamlit Community Cloud and in Docker).
+#
+# Palette: hills green (primary), lake blue, sun yellow, deep ink, on warm paper.
+# Fonts: Bricolage Grotesque for headings, Plus Jakarta Sans for text (Google Fonts).
+
+[theme]
+base = "light"
+primaryColor = "#0E7C5A"
+backgroundColor = "#F7F6F1"
+secondaryBackgroundColor = "#EEF3EE"
+textColor = "#102A26"
+linkColor = "#0A6FA8"
+borderColor = "#DCE3DC"
+showWidgetBorder = true
+baseRadius = "0.75rem"
+buttonRadius = "full"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+headingFont = "Bricolage Grotesque:https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"
+baseFontSize = 15
+headingFontWeights = [800, 700, 700, 600, 600, 600]
+chartCategoricalColors = ["#0E7C5A", "#0A6FA8", "#E3A008", "#B4472E", "#6B5CA5"]
+
+[theme.sidebar]
+backgroundColor = "#0F2B26"
+secondaryBackgroundColor = "#173A33"
+textColor = "#E8F1EC"
+borderColor = "#2A4A42"
+primaryColor = "#F5C04A"
+linkColor = "#9ED8F5"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

@@ -105,7 +105,7 @@ def pct(x, d=1):
 def pipeline_diagram(width=17 * cm):
     """Raw data -> clean tables -> profiles -> model -> API -> dashboard."""
     steps = [("Umucyo OCDS", "raw CSVs"), ("Clean tables", "parquet"),
-             ("Profiles", "TF-IDF + history"), ("Ranking model", ".joblib"),
+             ("Profiles", "words + categories"), ("Ranking model", ".joblib"),
              ("FastAPI", "+ SQLite"), ("Dashboard", "Streamlit")]
     h = 2.3 * cm
     d = Drawing(width, h)
@@ -161,7 +161,7 @@ def architecture_diagram(width=17 * cm):
         fill=BLUE, tc=colors.white)
     box(9.8 * cm, 1.2 * cm, 3.6 * cm, 3.0 * cm, "FastAPI service",
         ["/match/tender", "/match/supplier", "/feedback  /health", "/version  /monitoring"])
-    box(14.2 * cm, 3.0 * cm, 2.8 * cm, 1.9 * cm, "Model", ["ihuza_model.joblib", "38 MB"])
+    box(14.2 * cm, 3.0 * cm, 2.8 * cm, 1.9 * cm, "Model", ["ihuza_model.joblib", "50 MB"])
     box(14.2 * cm, 0.3 * cm, 2.8 * cm, 2.2 * cm, "SQLite", ["suppliers, buyers,", "2026 tenders,",
                                                           "feedback, logs"])
     arrow(3.6 * cm, 2.7 * cm, 4.6 * cm, 2.7 * cm)
@@ -202,6 +202,11 @@ def build():
     inc = res["Incumbent (past wins with this buyer, then popularity)"]["all"]
     txt = res["Ihuza without history (text + categories only)"]["all"]
     sb = META["test"]["supplier_to_buyer"]
+    rs = META["test"].get("results_short_request", {})
+    v1 = res.get("Previous model v1 (no categories)", {}).get("all")
+    v1s = rs.get("Previous model v1 (no categories)", {}).get("all")
+    ihs = rs.get("Ihuza v2 (text + categories + history)", {}).get("all")
+    app = META.get("relevance_filter", {}).get("app_view_2025", {})
     n_test = ih["n_tenders"]
     warm = res["Ihuza v2 (text + categories + history)"]["warm (winner seen before)"]["n_tenders"]
     cold = 1 - warm / n_test
@@ -245,10 +250,14 @@ def build():
                 f" On {c26['n_tenders']:,} unseen 2026 tenders it is "
                 f"{pct(c26['results']['Ihuza v2 (text + categories + history)']['all']['Hit@5'])}." if c26 else "") +
                 f" Every suggestion comes with a one-line "
-                f"reason built only from facts in the data.", "box"),
+                f"reason and a short company profile, built only from facts in the data. "
+                f"Version 2 (this report) adds product categories and a relevance check after "
+                f"user testing found a pharmacy suggested for 'tablet'.", "box"),
               table([["What was built", "Status"],
                      ["Clean data pipeline and data dictionary", "Done"],
                      ["Ranking model, tuned on 2024, tested on 2025 against 3 baselines", "Done"],
+                     ["Model v2: product categories, relevance check, company descriptions",
+                      "Done"],
                      ["Saved model (.joblib) and installable Python package", "Done"],
                      ["FastAPI service with validation, health, version, feedback, monitoring",
                       "Done"],
@@ -298,28 +307,42 @@ def build():
                 "with attribution and share-alike. The raw data is never committed to GitHub."),
               P("Tables used", "h2"),
               table([["Table", "What it holds", "Used for"],
-                     ["main.csv", "One row per tender: buyer, category, description, dates",
-                      "Tenders, buyers, year"],
+                     ["main.csv", "One row per tender: buyer, category, description, "
+                                  "procurement-plan line, dates",
+                      "Tenders, buyers, year, text"],
                      ["tender_lots.csv", "Lot titles", "Tender text"],
-                     ["tender_items.csv (650 MB)", "Item lines: what is being bought",
-                      "Tender text (main signal)"],
+                     ["tender_items.csv (650 MB)", "Item lines: description, product name and "
+                                                   "UNSPSC product code",
+                      "Tender text and product categories (main signal)"],
                      ["tender_tenderers.csv", "Firms that bid on each tender", "Supplier history"],
                      ["awards_suppliers.csv", "Firms that won each tender",
                       "Labels and history"],
                      ["parties_details_classifications.csv", "Woman-Lead Business tag",
-                      "Inclusion flag"]],
+                      "Inclusion flag"],
+                     ["relatedProcesses.csv", "Link from each tender to its procurement plan",
+                      "Count re-advertised tenders once"],
+                     ["parties.csv (one column)", "Country of each supplier",
+                      "Company description"]],
                     [5 * cm, 7 * cm, 5 * cm]),
               P("All tables join on the tender ID (<font face='Courier'>ocid</font> = "
-                "<font face='Courier'>main_ocid</font>). The parties table, which contains contact "
-                "names, emails and phone numbers, is <b>never read</b>.", "small"),
+                "<font face='Courier'>main_ocid</font>). From the parties table only the supplier "
+                "<b>country</b> column is read; contact names, emails and phone numbers are "
+                "<b>never read</b>.", "small"),
               P("Filters and cleaning", "h2"),
               bullets([f"<b>Goods tenders only</b>, years <b>2018–2025</b> by tender start date "
                        f"(2026 is incomplete and is kept aside as unseen demo data). Result: "
                        f"{len(t):,} tenders.",
-                       "<b>Tender text</b> = tender description + lot titles + up to 150 item lines, "
+                       "<b>Tender text</b> = tender description + procurement-plan line + lot "
+                       "titles + up to 150 item lines (each with its standard product name), "
                        "lowercased, with tender reference codes, lot labels and placeholder text "
                        "(\"WWWWWWWW\", \"na\") removed. Adding item lines raised the median text "
                        f"from about 65 to {tl.median():.0f} characters.",
+                       "<b>Product categories:</b> every item has an 8-digit UNSPSC code (from "
+                       "2019; for 2018 the code is recovered from the product name in 98.5% of "
+                       "rows). Codes are grouped into classes (6 digits) and families (4 digits).",
+                       "<b>Re-advertised tenders:</b> tenders sharing a procurement plan are "
+                       "attempts at the same purchase, so a firm's repeat bids on them count once "
+                       "(2,803 double-counted bids, 3.8%).",
                        "<b>Supplier names</b> are cleaned (LTD / LIMITED / LTD. unified, etc.) and "
                        "flagged as company or likely individual.",
                        "Duplicate tender–supplier pairs caused by several lots are removed.",
@@ -365,51 +388,80 @@ def build():
 
     # ---------------- 3 method
     wts = META["weights"]
-    story += [P("3. Method", "h1"),
+    story += [P("3. Method (model v2)", "h1"),
               P("The model is deliberately simple, fast on a laptop CPU, and explainable. It "
-                "learns from <b>who bought what</b> and <b>who bid or won</b>."),
-              P("Step 1: text profiles (TF-IDF)", "h2"),
-              bullets(["Each tender's text becomes a TF-IDF vector: words and two-word phrases, "
+                "learns from <b>who bought what</b> and <b>who bid or won</b>. It is a scoring "
+                "model: every supplier gets a score made of a few understandable parts."),
+              P("Step 1: profiles from history", "h2"),
+              bullets(["<b>Words.</b> Each tender's text becomes a TF-IDF vector: words and "
+                       "two-word phrases, rare specific words weighted more than common ones, "
                        "English, French and procurement boilerplate removed, 50,000-term "
                        "vocabulary.",
-                       "<b>Supplier profile</b> = sum of the tenders it bid on (weight 1) and won "
-                       "(weight 3), normalised. A second profile uses wins only.",
-                       "<b>Buyer profile</b> = sum of everything the buyer tendered for."]),
+                       "<b>Product categories.</b> Each tender also gets the share of its items in "
+                       "each UNSPSC class and family (e.g. 'Computers', 'Medicines').",
+                       "<b>Supplier profile</b> = the tenders it bid on (weight 1) and won "
+                       "(weight 3), for words and for categories. A second word profile uses wins "
+                       "only.",
+                       "<b>Buyer profile</b> = everything the buyer tendered for.",
+                       "<b>Categories of a new request</b> are guessed from its words, in two "
+                       "ways added together: word profiles of each product class, and the real "
+                       "categories of the 25 most similar past tenders (better for short "
+                       "requests)."]),
               P("Step 2: score every supplier for a tender", "h2"),
-              P("For a tender <i>q</i> and supplier <i>s</i>, the score is a weighted sum of six "
+              P("For a tender <i>q</i> and supplier <i>s</i>, the score is a weighted sum of seven "
                 "features:"),
               table([["Feature", "Meaning", "Weight"],
-                     ["text", "cosine(tender, supplier profile from bids + wins)",
+                     ["text", "word match: cosine(tender, supplier profile from bids + wins)",
                       f"{wts['text']}"],
-                     ["winsim", "cosine(tender, supplier profile from wins only)",
-                      f"{wts['winsim']}"],
+                     ["winsim", "word match with the tenders s won", f"{wts['winsim']}"],
+                     ["cat", "category match: cosine(request categories, categories s sold in)",
+                      f"{wts.get('cat', 0)}"],
                      ["buyer", "log(1 + past wins of s with this buyer)", f"{wts['buyer']}"],
                      ["bidbuy", "log(1 + past bids of s with this buyer)", f"{wts['bidbuy']}"],
                      ["pop", "log(1 + all past wins of s)", f"{wts['pop']}"],
                      ["recent", "1 if s was active in the last 2 years", f"{wts['recent']}"]],
                     [2.4 * cm, 11.6 * cm, 3 * cm]),
-              P(f"<b>Tuning.</b> Weights were chosen by grid search over 1,200 combinations, "
-                f"maximising MRR on <b>2024</b> tenders using only 2018–2023 history "
-                f"(2024 MRR {META['tuning']['metrics']['full']['MRR']:.3f}). The 2025 test was then run "
-                f"<b>once</b>, using 2018–2024 history. The deployed model uses all history "
-                f"(2018–2025) with the same weights."),
-              P("Step 3: one-line reasons", "h2"),
+              P(f"<b>Tuning.</b> Weights were chosen by grid search over 1,296 combinations, "
+                f"maximising MRR on <b>2024</b> tenders using only 2018–2023 history, averaged "
+                f"over full tender texts and short requests (the first line only, like a person "
+                f"types). The 2025 test was then run <b>once</b>, using 2018–2024 history. The "
+                f"deployed model uses all history (2018–2025) with the same weights. The weight "
+                f"for past wins with this buyer came out as 0: bids with the buyer and the "
+                f"overall record already carry that information."),
+              P("Step 3: relevance check before showing", "h2"),
+              P("A supplier is shown only if it has some word match (≥ 0.02) <b>and</b> has bid "
+                "on or won in at least one of the request's product categories (overlap ≥ 0.02). "
+                "This stops a large, busy firm from another trade from appearing on its history "
+                "alone. The thresholds were set on 2024; on 2025 the check does not lower Hit@5, "
+                "because the winners it hides were ranked far down anyway.".replace("≥", "&gt;=")),
+              P("Step 4: reasons and company profiles", "h2"),
               P("Each suggestion gets a template sentence built only from facts: the number of "
                 "similar past wins, the history with this buyer, and the strongest words shared by "
-                "the tender and the supplier's past tenders (generic words such as \"size\" or "
-                "\"original\" are filtered out). Nothing is invented. Example:"),
-              P("<i>MANUMETAL Ltd: Won 1 similar tender before; won 1 past tender from this "
-                "buyer; matches 'plenary hall', 'chairs' in this tender.</i> (the real winner)",
-                "box"),
-              P("Step 4: two views and the reverse direction", "h2"),
+                "the tender and the supplier's past tenders (generic words, places and colours "
+                "are filtered out). Each firm also gets a one-line profile from its records, for "
+                "example:"),
+              P("<i>SALTEL: Sells mainly digital cameras and desktop computers; 60 wins and 243 "
+                "bids since 2018; main buyers: RISA and RAB; active in 2025.</i>", "box"),
+              P("Step 5: views and the reverse direction", "h2"),
               bullets(["<b>All suppliers</b> (standard): the tuned score.",
-                       "<b>New suppliers</b>: text similarity only, among recently active firms with "
-                       "0–3 past wins. This exists because the test showed that history favours "
-                       "established firms (section 4).",
+                       "<b>New suppliers</b>: word and category match only, among recently "
+                       "active firms with 0–3 past wins, with the same relevance check. This "
+                       "exists because history favours established firms (section 4).",
                        "<b>Woman-led only</b>: optional filter.",
-                       "<b>Supplier → buyers</b>: cosine(supplier profile, buyer profile) plus a "
-                       "history bonus; buyers with fewer than 5 tenders are not suggested unless "
-                       "the supplier already works with them."])]
+                       "<b>Supplier → buyers</b>: word and category similarity between the "
+                       "supplier and each buyer, plus its bid history; buyers with fewer than 5 "
+                       "tenders are not suggested unless the supplier already works with them."]),
+              KeepTogether([P("Why version 2", "h2"),
+              table([["Found in testing (v1)", "Cause", "v2 fix"],
+                     ["'tablet' → pharmacies", "Words only; 'tablet' is also a medicine",
+                      "Product categories"],
+                     ["'paracetamol' → a fuel company with no word match",
+                      "History bonus outweighed a weak match", "Relevance check"],
+                     ["New suppliers view: a rice firm for computers",
+                      "Thin profiles, no relevance check", "Relevance check"],
+                     ["Repeat bids on re-advertised tenders counted twice",
+                      "Plan links not used", "Count once per plan"]],
+                    [5.6 * cm, 6 * cm, 5.4 * cm])])]
 
     # ---------------- 4 results
     story += [P("4. Results", "h1"),
@@ -419,19 +471,41 @@ def build():
                 f"is the mean of 1 / rank of the best-placed winner. Tied scores get the average "
                 f"position, so a weak method cannot win by luck. Tenders won only by new firms "
                 f"({cold:.0%}) count as misses for every method.")]
-    rows = [["Method", "Hit@5", "Hit@10", "MRR"]]
+    rows = [["Method", "Hit@5", "Hit@10", "MRR", "Off-cat."]]
     for n, r in res.items():
         a = r["all"]
-        rows.append([n, pct(a["Hit@5"]), pct(a["Hit@10"]), f"{a['MRR']:.3f}"])
-    story += [table(rows, [10.4 * cm, 2.2 * cm, 2.2 * cm, 2.2 * cm], bold_last=True),
+        rows.append([n, pct(a["Hit@5"]), pct(a["Hit@10"]), f"{a['MRR']:.3f}",
+                     pct(a.get("off_category@5", float("nan")))])
+    story += [table(rows, [8.6 * cm, 2 * cm, 2 * cm, 2 * cm, 2.4 * cm], bold_last=True),
+              P("Off-cat. = share of the top 5 with no past bid or win in any of the tender's "
+                "real product families (the 'pharmacy for computers' error). Lower is better.",
+                "small"),
               Spacer(1, 6),
               Image(str(ROOT / "reports" / "fig_hit_at_5.png"), width=15 * cm, height=6 * cm),
               Spacer(1, 6),
               P(f"Ihuza finds the real winner in its top 5 for about 1 in 3 tenders: "
                 f"{ih['Hit@5'] / pop['Hit@5']:.1f}× the popularity rule and "
                 f"{ih['Hit@5'] / inc['Hit@5']:.1f}× the incumbent rule. Picking 5 suppliers at "
-                f"random would succeed about 0.1% of the time. Text matching alone "
-                f"({pct(txt['Hit@5'])}) already beats both baselines; history adds a further step."),
+                f"random would succeed about 0.1% of the time. Matching words and categories "
+                f"alone ({pct(txt['Hit@5'])}) already beats both baselines; history adds a "
+                f"further step."),
+              *([KeepTogether([P("Short requests and v2 against v1", "h2"),
+                 P("People type a line, not a full tender. Each method was also tested on the "
+                   "first line of each 2025 tender only. The last row is what the app shows, "
+                   "after the relevance check."),
+                 table([["", "Full text Hit@5", "Short request Hit@5", "Off-cat. full / short"],
+                        ["Ihuza v1", pct(v1["Hit@5"]), pct(v1s["Hit@5"]),
+                         f"{pct(v1['off_category@5'])} / {pct(v1s['off_category@5'])}"],
+                        ["Ihuza v2 (ranking)", pct(ih["Hit@5"]), pct(ihs["Hit@5"]),
+                         f"{pct(ih['off_category@5'])} / {pct(ihs['off_category@5'])}"],
+                        ["Ihuza v2 as shown in the app", pct(app["full"]["Hit@5"]),
+                         pct(app["short"]["Hit@5"]),
+                         f"{pct(app['full']['off_category@5'])} / "
+                         f"{pct(app['short']['off_category@5'])}"]],
+                       [5.6 * cm, 3.4 * cm, 3.8 * cm, 4.2 * cm], bold_last=True),
+                 P("v2 finds the real winner about as often as v1, makes about a third fewer "
+                   "wrong-trade suggestions, and suggests buyers that are new to a supplier "
+                   "more often (below).", "small")])] if v1 and v1s and ihs and app else []),
               P("Results by group (Hit@5)", "h2")]
     if CHECK26.exists():
         c26 = json.loads(CHECK26.read_text(encoding="utf-8"))
@@ -444,8 +518,8 @@ def build():
             P(f"The deployed model (history 2018–2025) was also run on the "
               f"<b>{c26['n_tenders']:,} goods tenders of 2026</b> that already have a winner. "
               f"None was used to build or tune it ({pct(c26['cold_start_share'])} were won "
-              f"only by new firms). Ihuza keeps a clear lead; text alone does worse than in "
-              f"2025, so the history features matter."),
+              f"only by new firms). Ihuza keeps a clear lead; matching alone does worse than "
+              f"in 2025, so the history features matter."),
             table(rows26, [10.4 * cm, 2.2 * cm, 2.2 * cm, 2.2 * cm], bold_last=True),
             P("2026 is a partial year; some tenders are still being awarded.", "small")])]
     else:
@@ -460,7 +534,7 @@ def build():
     for g in groups:
         rows.append([g, f"{res['Ihuza v2 (text + categories + history)'][g]['n_tenders']:,}"] +
                     [pct(res[n][g]["Hit@5"]) for n in res])
-    story += [table(rows, [5.4 * cm, 1.8 * cm, 2.3 * cm, 2.3 * cm, 2.8 * cm, 2.4 * cm]),
+    story += [table(rows, [4.6 * cm, 1.6 * cm, 2.0 * cm, 2.0 * cm, 2.4 * cm, 2.0 * cm, 2.4 * cm]),
               P("A group row counts a hit only if a winner from that group is in the top 5.",
                 "small"),
               *check26,
@@ -468,12 +542,12 @@ def build():
               bullets(["<b>Woman-led winners</b> are found less often than average, but Ihuza "
                        "narrows the gap; the popularity rule never finds them in the top 5.",
                        "<b>Emerging winners</b> (0–3 past wins) are the weak spot: the history "
-                       "bonus pushes them down, and text only does better. This is why the "
+                       "bonus pushes them down, and matching alone does better. This is why the "
                        "dashboard offers a <b>New suppliers</b> view.",
                        f"<b>Supplier → buyers:</b> for {sb['n_suppliers']} suppliers that won in "
                        f"2025, a buyer they actually won from is in their top 5 suggested buyers "
                        f"{pct(sb['Hit@5'])} of the time ({pct(sb['Hit@5 (new buyers only)'])} for "
-                       f"buyers new to them)."])])]
+                       f"buyers new to them; v1: 12.0%)."])])]
 
     # ---------------- 5 system
     story += [P("5. The working application", "h1"),
@@ -481,8 +555,8 @@ def build():
               P("Package and saved model", "h2"),
               P("The code is an installable Python package (<font face='Courier'>pip install -e "
                 ".</font>, source in <font face='Courier'>src/ihuza</font>). Training saves "
-                "<font face='Courier'>artifacts/ihuza_model.joblib</font> (38 MB, reduced from "
-                "70 MB with identical rankings) and <font face='Courier'>metadata.json</font> "
+                "<font face='Courier'>artifacts/ihuza_model.joblib</font> (50 MB, float32 storage "
+                "with identical rankings) and <font face='Courier'>metadata.json</font> "
                 "(version, weights, all metrics)."),
               P("API (FastAPI)", "h2"),
               table([["Endpoint", "Purpose"],
@@ -490,8 +564,8 @@ def build():
                                                    "test metrics"],
                      ["GET /suppliers, /buyers, /tenders/open", "Search by name or keyword"],
                      ["POST /match/tender", "Tender ID or free text (+ optional buyer) → top-k "
-                                            "suppliers with reasons; modes: standard / "
-                                            "new_suppliers; woman-led filter"],
+                                            "suppliers with reasons and company profiles; "
+                                            "modes: standard / new_suppliers; woman-led filter"],
                      ["POST /match/supplier", "Supplier → top-k public buyers with reasons"],
                      ["POST /feedback, GET /feedback/summary", "Helpful / not helpful + "
                                                                "optional comment"],
@@ -509,7 +583,7 @@ def build():
     story += [P("Dashboard (Streamlit)", "h2"),
               table([["Tab", "What the user does"],
                      ["Tender → suppliers", "Pick an unseen 2026 tender or describe the need; get "
-                                            "ranked suppliers with reasons and 👍/👎 buttons; "
+                                            "ranked suppliers with reasons, company profiles and 👍/👎 buttons; "
                                             "see the real winner when known"
                                             .replace("👍/👎", "helpful / not helpful")],
                      ["Supplier → buyers", "Pick a firm; see public buyers that buy what it sells "
@@ -541,11 +615,17 @@ def build():
                                     "mode, unknown field (e.g. a phone number), unknown "
                                     "tender / buyer / supplier, bad vote, comment too long"],
                      ["Explanations", "reasons quote only words that appear in the tender"],
-                     ["Privacy", "search results contain no contact fields"]],
+                     ["Wrong-trade suggestions", "'computer', 'tablet', 'laptops' never return "
+                                                 "pharmacies; 'paracetamol' never a fuel or food "
+                                                 "firm; every shown supplier passes the "
+                                                 "relevance check; strong requests still fill "
+                                                 "the top 5"],
+                     ["Privacy", "search results and company profiles contain no contact data"]],
                     [3 * cm, 14 * cm]),
               P("Manual checks: every dashboard tab was clicked through in a browser. Issues found "
                 "and fixed: buyers with tiny histories ranked first (now need at least 5 tenders), "
-                "filler words in reasons, cut-off buttons, and grammar.", "small"),
+                "filler words in reasons, cut-off buttons, grammar, and suppliers from the wrong "
+                "trade (model v2, see reports/model_checks.md).", "small"),
               P("<b>User feedback.</b> The feedback buttons store each vote with the model "
                 "version; the dashboard can download all feedback as CSV and "
                 "<font face='Courier'>scripts/export_feedback.py</font> turns it into a log. "
@@ -565,7 +645,7 @@ def build():
                        "with the versions it was saved with.",
                        "The image contains code, the model, the database and one figure; "
                        "<b>no raw data</b>.",
-                       "A bundle script builds a 40 MB deployment folder; a deploy script "
+                       "A bundle script builds a deployment folder (about 55 MB); a deploy script "
                        "publishes it to a <b>Hugging Face Docker Space</b> (free public URL; the "
                        "platform builds the Dockerfile).",
                        "Tested by running the bundle in a clean Python environment with only the "
@@ -574,8 +654,8 @@ def build():
                        "image build happens on the host."]),
               P("Reproduce everything", "h2"),
               P("pip install -r requirements.txt &amp;&amp; pip install -e .<br/>"
-                "python scripts/build_data.py&nbsp;&nbsp;&nbsp;&nbsp;# ~1 min<br/>"
-                "python scripts/train_model.py&nbsp;&nbsp;&nbsp;# ~4 min<br/>"
+                "python scripts/build_data.py&nbsp;&nbsp;&nbsp;&nbsp;# ~2 min<br/>"
+                "python scripts/train_model.py&nbsp;&nbsp;&nbsp;# ~7 min<br/>"
                 "python scripts/build_db.py<br/>"
                 "python -m pytest -q<br/>"
                 "streamlit run app/streamlit_app.py<br/>"
@@ -588,7 +668,8 @@ def build():
                        "disclaimer is shown on every result.",
                        "<b>Transparency.</b> Reasons use only facts from the data; the method, "
                        "weights and metrics are public in the app and the API.",
-                       "<b>Privacy.</b> Contact names, emails and phones are never read; the API "
+                       "<b>Privacy.</b> Contact names, emails and phones are never read (only "
+                       "the supplier country is read from the parties table); the API "
                        "rejects unknown fields; feedback comments are short and ask users not "
                        "to include names or numbers.",
                        "<b>Fairness.</b> History-based ranking favours incumbents. This was "
@@ -606,8 +687,12 @@ def build():
                      [f"New firms with no history cannot be found ({cold:.0%} of 2025 tenders)",
                       "Supplier self-registration with product descriptions; RSB \"Made in "
                       "Rwanda\" directory"],
-                     ["Word matching misses synonyms (\"laptop\" vs \"notebook\")",
+                     ["Word matching misses synonyms; standard product names (UNSPSC) help "
+                      "but vague requests stay hard",
                       "Sentence embeddings (multilingual, English / French / Kinyarwanda)"],
+                     ["Winners are not linked to lots, so a firm that won one lot of a mixed "
+                      "tender is linked to all of it", "Use contract items (2024 onwards) as "
+                      "they grow"],
                      ["Simple weighted score", "Learning-to-rank (e.g. LightGBM) on the same "
                                                "features"],
                      ["Feedback stored but not yet used; resets on a free host",

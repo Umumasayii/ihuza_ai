@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir -r requirements-deploy.txt
 COPY --chown=user src/ihuza/ src/ihuza/
 COPY --chown=user api/ api/
 COPY --chown=user app/ app/
+COPY --chown=user .streamlit/config.toml .streamlit/
 COPY --chown=user artifacts/ihuza_model.joblib artifacts/metadata.json artifacts/ihuza.db artifacts/
 COPY --chown=user reports/fig_hit_at_5.png reports/
 

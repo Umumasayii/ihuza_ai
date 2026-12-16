@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist" / "hf_space"
 
 FILES = [
-    "Dockerfile", ".dockerignore", "requirements-deploy.txt",
+    "Dockerfile", ".dockerignore", "requirements-deploy.txt", ".streamlit/config.toml",
     "artifacts/ihuza_model.joblib", "artifacts/metadata.json", "artifacts/ihuza.db",
     "reports/fig_hit_at_5.png",
 ]
