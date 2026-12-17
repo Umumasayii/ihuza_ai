@@ -24,6 +24,23 @@ def test_version(client):
     assert "CC BY-NC-SA" in body["data_source"]
 
 
+def test_stats_overview(client):
+    r = client.get("/stats/overview")
+    assert r.status_code == 200
+    body = r.json()
+    v = client.get("/version").json()["data"]
+    assert body["suppliers"]["total"] == v["n_suppliers"]
+    assert 0 < body["suppliers"]["emerging_active"] <= body["suppliers"]["active_recent"]
+    assert [y["year"] for y in body["tenders_per_year"]] == sorted(
+        y["year"] for y in body["tenders_per_year"])
+    assert sum(y["n"] for y in body["tenders_per_year"]) == v["n_tenders"]
+    t = body["tenders_2026"]
+    assert sum(s["n"] for s in t["by_status"]) == t["total"] > 0
+    assert len(body["top_buyers"]) == 10
+    # counts only: no supplier names in the overview
+    assert "display_name" not in str(body)
+
+
 # ---------------------------------------------------------------- tender -> suppliers
 def test_match_free_text(client):
     r = client.post("/match/tender", json=VALID_TEXT)
@@ -226,3 +243,4 @@ def test_descriptions_hold_no_contact_data(client):
     rows = [d for (d,) in con.execute("SELECT description FROM suppliers")]
     assert rows and all(isinstance(d, str) for d in rows)
     assert not [d for d in rows if "@" in d or re.search(r"\+?\d{3}[ -]?\d{3}[ -]?\d{3}", d)]
+

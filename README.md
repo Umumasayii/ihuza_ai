@@ -124,6 +124,7 @@ The dashboard runs the API in the same process. To call a separate API set
 | Endpoint | What it does |
 |---|---|
 | `GET /health`, `GET /version` | Status; model version, data counts, every published metric, measured latency |
+| `GET /stats/overview` | Market overview: past tenders per year, busiest buyers, supplier counts, 2026 tenders by status and month (counts only) |
 | `GET /suppliers?q=`, `GET /buyers?q=` | Search registered companies (likely individuals are not listed) and buyers |
 | `GET /tenders/2026?q=` | 2026 goods tenders with their published status (`/tenders/open` kept as an alias) |
 | `POST /match/business` | Business description -> up to 5 buyers with evidence and a next step |

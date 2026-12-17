@@ -5,6 +5,8 @@
 Endpoints
     GET  /health              service and model status
     GET  /version             model version, data counts and test metrics (from metadata.json)
+    GET  /stats/overview      market overview: tenders per year, top buyers, supplier and
+                              2026 tender counts (counts only)
     GET  /suppliers?q=        search registered suppliers by name (individuals not listed)
     GET  /buyers?q=           search buyers by name
     GET  /tenders/2026?q=     search unseen 2026 goods tenders, with published status
@@ -37,6 +39,7 @@ from pathlib import Path
 from typing import Literal
 
 import joblib
+import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -298,6 +301,21 @@ def version():
             "data": {"n_tenders": int(len(p.tender_ids)), "n_suppliers": int(len(p.supplier_ids)),
                      "n_buyers": int(len(p.buyer_ids)), "years": "2018-2025"},
             "latency": lat, "data_source": SOURCE}
+
+
+@app.get("/stats/overview")
+def stats_overview():
+    """Market overview for the dashboard: past goods tenders per year, the busiest buyers,
+    supplier counts and the 2026 tenders by status and month. Counts only."""
+    with db.connect(state["db"]) as con:
+        out = db.overview(con)
+    ev = state.get("evidence")
+    years: list[dict] = []
+    if ev is not None:
+        ys, ns = np.unique(ev.year[ev.year > 0], return_counts=True)
+        years = [{"year": int(y), "n": int(n)} for y, n in zip(ys, ns)]
+    out["tenders_per_year"] = years
+    return out
 
 
 @app.get("/suppliers")

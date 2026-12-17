@@ -189,6 +189,46 @@ def search_buyers(con, q: str = "", limit: int = 20) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def overview(con, recent_from: int = 2024, top: int = 10) -> dict:
+    """Market overview for the dashboard: counts only, no names of individual suppliers.
+
+    'Active' suppliers took part in a tender in `recent_from` or later; 'emerging' are active
+    suppliers with 0-3 past wins (the same definition as the Emerging-suppliers view)."""
+    s = con.execute(
+        "SELECT COUNT(*), SUM(woman_led), SUM(n_wins > 0), SUM(last_year >= ?), "
+        "SUM(last_year >= ? AND n_wins <= 3) FROM suppliers", (recent_from, recent_from)
+    ).fetchone()
+    top_buyers = [dict(r) for r in con.execute(
+        "SELECT buyer_name AS name, n_tenders FROM buyers ORDER BY n_tenders DESC LIMIT ?",
+        (top,))]
+    t26 = [dict(r) for r in con.execute(
+        "SELECT start_date, end_date, tender_status, buyer_name, winner_ids FROM open_tenders")]
+    by_status: dict[str, int] = {}
+    by_month: dict[str, int] = {}
+    by_buyer: dict[str, int] = {}
+    for t in t26:
+        st = tender_status(t)
+        by_status[st] = by_status.get(st, 0) + 1
+        m = (t.get("start_date") or "")[:7]
+        if m:
+            by_month[m] = by_month.get(m, 0) + 1
+        by_buyer[t["buyer_name"]] = by_buyer.get(t["buyer_name"], 0) + 1
+    return {
+        "suppliers": {"total": s[0], "woman_led": int(s[1] or 0), "with_wins": int(s[2] or 0),
+                      "active_recent": int(s[3] or 0), "emerging_active": int(s[4] or 0),
+                      "recent_from": recent_from},
+        "top_buyers": top_buyers,
+        "tenders_2026": {
+            "total": len(t26),
+            "by_status": [{"status": k, "n": v} for k, v in
+                          sorted(by_status.items(), key=lambda kv: -kv[1])],
+            "by_month": [{"month": k, "n": v} for k, v in sorted(by_month.items())],
+            "top_buyers": [{"name": k, "n": v} for k, v in
+                           sorted(by_buyer.items(), key=lambda kv: -kv[1])[:top]],
+        },
+    }
+
+
 def search_open_tenders(con, q: str = "", limit: int = 20) -> list[dict]:
     """2026 goods tenders matching q, with their published status (see tender_status)."""
     like = f"%{q.strip().lower()}%"
