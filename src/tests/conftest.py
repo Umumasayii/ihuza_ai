@@ -16,7 +16,7 @@ def client(tmp_path_factory, monkeypatch_session):
     using a throw-away copy of the database so test feedback never mixes with real feedback."""
     for f in ("ihuza_model.joblib", "metadata.json", "ihuza.db"):
         if not (ARTIFACTS / f).exists():
-            pytest.skip(f"artifacts/{f} missing: run scripts/train_model.py and scripts/build_db.py")
+            pytest.skip(f"src/artifacts/{f} missing: run python -m ihuza.pipeline.train_model and python -m ihuza.pipeline.build_db")
     tmp = tmp_path_factory.mktemp("db")
     tmp_db = tmp / "ihuza_test.db"
     shutil.copy(ARTIFACTS / "ihuza.db", tmp_db)

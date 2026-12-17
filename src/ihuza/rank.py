@@ -16,7 +16,7 @@ AND has bid on or won in at least one of the request's product categories. In v1
 busy supplier with no link to the request could still reach the top 5 through history
 alone (e.g. a fuel company for 'paracetamol', pharmacies for 'tablet').
 Tested and rejected: score = relevance x (1 + history). It hides those cases too, but
-found fewer real 2024 winners (Hit@5 38% -> 33%), see reports/model_checks.md.
+found fewer real 2024 winners (Hit@5 38% -> 33%), see src/reports/model_checks.md.
 
 Baselines: popularity (past wins only) and text-only (no history).
 Explanations are template sentences built only from facts in the data.
@@ -202,7 +202,7 @@ class IhuzaModel:
             score = combine(f, self.weights)[0]
         else:
             # emerging firms have little history, so rank on relevance (+ the weights in
-            # EMERGING_WEIGHTS, chosen on 2024; see reports/evaluation.md)
+            # EMERGING_WEIGHTS, chosen on 2024; see src/reports/evaluation.md)
             ew = self.weights if self.EMERGING_WEIGHTS == "standard" else self.EMERGING_WEIGHTS
             score = combine(f, ew)[0] if ew else rel.copy()
             keep = (p.n_wins <= self.EMERGING_MAX_WINS) & \
@@ -216,7 +216,7 @@ class IhuzaModel:
         return [self._supplier_result(i, score[i], q, b, f) for i in top]
 
     # A supplier is shown only if it is about the request (thresholds set on 2024, see
-    # reports/model_checks.md; the hold-out metrics rank everyone, so the filter cannot
+    # src/reports/model_checks.md; the hold-out metrics rank everyone, so the filter cannot
     # flatter them):
     MIN_TEXT = 0.02        # some word match (text or win-text cosine)
     MIN_CAT = 0.02         # some overlap with the request's product categories
@@ -278,13 +278,13 @@ class IhuzaModel:
         s = "; ".join(parts) or "similar wording to its past bids"
         return s[0].upper() + s[1:] + "."
 
-    # Emerging-supplier view scoring, chosen on 2024 among 5 variants (reports/evaluation.md):
+    # Emerging-supplier view scoring, chosen on 2024 among 5 variants (src/reports/evaluation.md):
     # "standard" = the tuned weights, applied within the emerging pool; None = relevance only.
     # 2025: 23.9% vs 23.3% Hit@5 for relevance only (difference not significant).
     EMERGING_WEIGHTS: dict | str | None = "standard"
 
     # ---- business description -> buyers (cold start: no procurement history needed)
-    # chosen on 2024 (reports/evaluation.md): 2025 proxy Hit@5 47.2% vs 11.3% for the
+    # chosen on 2024 (src/reports/evaluation.md): 2025 proxy Hit@5 47.2% vs 11.3% for the
     # buyers with most tenders
     BUSINESS_RELATED_MIN = 0.10   # a buyer must have run at least one past tender this close
     BUSINESS_WEIGHTS = {"sim": 1.0, "cat": 0.0, "related": 0.05}

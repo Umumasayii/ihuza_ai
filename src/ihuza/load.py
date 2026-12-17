@@ -2,7 +2,7 @@
 
 Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0.
 
-Outputs (data/processed/):
+Outputs (src/data/processed/):
     tenders.parquet   ocid, year, buyer_id, buyer_name, plan_id, text
     items.parquet     ocid, t, code, title                    (one row per unique item line; code =
                                                         8-digit UNSPSC commodity, "" if unknown)
@@ -11,7 +11,7 @@ Outputs (data/processed/):
     split.parquet     ocid, set                        (train = year <= 2024, test = 2025 with a winner)
 
 `name` is the raw supplier name, kept so profiles.py can build the supplier table.
-Run the whole data phase with:  python scripts/build_data.py
+Run the whole data phase with:  python -m ihuza.pipeline.build_data
 """
 from __future__ import annotations
 
@@ -22,9 +22,9 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-RAW = ROOT / "data" / "raw"
+RAW = ROOT / "src" / "data" / "raw"
 CSV_DIR = RAW / "full"
-OUT = ROOT / "data" / "processed"
+OUT = ROOT / "src" / "data" / "processed"
 
 CATEGORY = "goods"
 YEARS = range(2018, 2026)     # 2018-2025; 2026 is incomplete

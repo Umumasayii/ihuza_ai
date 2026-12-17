@@ -1,11 +1,11 @@
-"""Quick checks on the processed tables -> reports/data_summary.md (also printed)."""
+"""Quick checks on the processed tables -> src/reports/data_summary.md (also printed)."""
 from __future__ import annotations
 
 import pandas as pd
 
 from ihuza.load import ROOT, read_table
 
-REPORT = ROOT / "reports" / "data_summary.md"
+REPORT = ROOT / "src" / "reports" / "data_summary.md"
 SHORT_TEXT = 25   # characters; below this a tender text is too thin to match on
 
 
