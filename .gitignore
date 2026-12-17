@@ -1,10 +1,10 @@
 # Raw and processed data: CC BY-NC-SA 4.0, never commit
-data/raw/
-data/processed/
+src/data/raw/
+src/data/processed/
 *.tar.gz
 *.parquet
 *.joblib
-!artifacts/evidence.joblib
+!src/artifacts/evidence.joblib
 
 # Python
 __pycache__/
@@ -16,7 +16,7 @@ venv/
 .env
 
 # runtime feedback / request log (never committed)
-data/runtime/
+src/data/runtime/
 *.db
 *.building
 *.egg-info/

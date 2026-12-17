@@ -5,7 +5,7 @@ Tender texts in Umucyo are mostly English, some French, and very rarely Kinyarwa
 model's TF-IDF vocabulary therefore knows "maize", "flour", "beans" but not "ibigori".
 This list adds the English equivalents to a free-text request before it is matched (the
 original words stay). It covers common goods only; it is NOT a translator, and requests in
-other words fall back to whatever the model already knows. Tested in tests/test_multilingual.py.
+other words fall back to whatever the model already knows. Tested in src/tests/test_multilingual.py.
 """
 from __future__ import annotations
 

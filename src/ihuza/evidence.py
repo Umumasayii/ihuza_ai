@@ -9,7 +9,7 @@ records; nothing is inferred beyond "this past tender's wording is close to your
     related tender = cosine(q, tender TF-IDF) >= RELATED_MIN
 
 Built once from processed data, aligned to the model's tender rows:
-    python scripts/build_evidence.py   -> artifacts/evidence.joblib
+    python -m ihuza.pipeline.build_evidence   -> src/artifacts/evidence.joblib
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import pandas as pd
 from scipy import sparse
 
 RELATED_MIN = 0.10      # cosine between a request and a past tender's full text
-#                         (set on 2024 tenders, see reports/evaluation.md)
+#                         (set on 2024 tenders, see src/reports/evaluation.md)
 
 
 @dataclass
