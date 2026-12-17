@@ -20,7 +20,6 @@ COPY --chown=user requirements-deploy.txt .
 RUN pip install --no-cache-dir -r requirements-deploy.txt
 
 COPY --chown=user src/ihuza/ src/ihuza/
-COPY --chown=user app/ app/
 COPY --chown=user .streamlit/config.toml .streamlit/
 COPY --chown=user artifacts/ihuza_model.joblib artifacts/metadata.json artifacts/ihuza.db \
      artifacts/evidence.joblib artifacts/
@@ -36,6 +35,6 @@ HEALTHCHECK --interval=60s --timeout=10s --start-period=60s \
 CMD if [ "$SERVICE" = "api" ]; then \
       uvicorn ihuza.api.main:app --host 0.0.0.0 --port "$PORT"; \
     else \
-      streamlit run app/streamlit_app.py --server.address 0.0.0.0 --server.port "$PORT" \
+      streamlit run src/ihuza/dashboard/streamlit_app.py --server.address 0.0.0.0 --server.port "$PORT" \
         --server.headless true --browser.gatherUsageStats false; \
     fi

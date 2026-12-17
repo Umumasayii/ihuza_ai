@@ -2,9 +2,9 @@
 
     streamlit run app/streamlit_app.py
         (uses the built-in API; or set IHUZA_API_URL=http://127.0.0.1:8000 to call a running
-         `uvicorn api.main:app`)
+         `uvicorn ihuza.api.main:app`)
 
-Look and feel: .streamlit/config.toml (theme, fonts) and app/style.css (cards, hero).
+Look and feel: .streamlit/config.toml (theme, fonts) and src/ihuza/dashboard/style.css (cards, hero).
 Every figure shown comes from the API's /version endpoint (artifacts/metadata.json), so the
 app, README and reports quote the same numbers.
 Suggestions only: a person decides.

@@ -19,7 +19,7 @@ FILES = [
     "artifacts/evidence.joblib",
     "reports/fig_hit_at_5.png",
 ]
-DIRS = ["src/ihuza", "app"]
+DIRS = ["src/ihuza"]
 
 README = """---
 title: Ihuza AI

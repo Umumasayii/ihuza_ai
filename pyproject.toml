@@ -25,6 +25,9 @@ dev = ["pytest>=8", "tabulate>=0.9", "matplotlib>=3.7", "rapidfuzz>=3.6"]
 where = ["src"]
 include = ["ihuza*"]          # src/ also holds tests, data, artifacts and reports
 
+[tool.setuptools.package-data]
+"ihuza.dashboard" = ["style.css"]
+
 [tool.pytest.ini_options]
 testpaths = ["src/tests"]
 pythonpath = ["src"]

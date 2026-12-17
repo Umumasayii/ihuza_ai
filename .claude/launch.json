@@ -8,7 +8,7 @@
         "-m",
         "streamlit",
         "run",
-        "app/streamlit_app.py",
+        "src/ihuza/dashboard/streamlit_app.py",
         "--server.headless",
         "true",
         "--server.port",
