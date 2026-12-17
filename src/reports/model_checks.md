@@ -1,8 +1,8 @@
 # Model checks: errors found in v1 and how v2 fixes them
 
 Date: 16 December 2026. Source: Rwanda Public Procurement Authority, Umucyo OCDS open data,
-CC BY-NC-SA 4.0. All numbers come from `scripts/train_model.py` (`artifacts/metadata.json`)
-and `scripts/check_2026.py`.
+CC BY-NC-SA 4.0. All numbers come from `src/ihuza/pipeline/train_model.py` (`src/artifacts/metadata.json`)
+and `src/ihuza/pipeline/check_2026.py`.
 
 ## 1. What went wrong in v1
 
@@ -93,7 +93,7 @@ v1 28.6%, popularity 5.0%, incumbent 11.6%. MRR 0.205 vs 0.198.
 | computer accessories (new suppliers) | a car garage | IT / general suppliers only |
 | cement | AMAHIRWE MEZA (7% match, history only) | cement and building suppliers |
 
-`tests/test_model_quality.py` runs these requests on every test run (33 checks), so the
+`src/tests/test_model_quality.py` runs these requests on every test run (33 checks), so the
 errors cannot come back unnoticed. Full suite: 63 tests passing.
 
 ## 6. Remaining limits

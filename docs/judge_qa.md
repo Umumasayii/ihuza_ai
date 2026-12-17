@@ -1,6 +1,6 @@
 # Likely judge questions and grounded answers
 
-Figures: `artifacts/metadata.json` and `reports/evaluation.md` (2025 test unless stated).
+Figures: `src/artifacts/metadata.json` and `src/reports/evaluation.md` (2025 test unless stated).
 
 1. **How accurate is it?** On 1,584 unseen 2025 goods tenders the real winner is in Ihuza's top
    5 for 33.5% (95% interval 31.1-35.9%), out of about 4,400 candidate firms. Random picking:

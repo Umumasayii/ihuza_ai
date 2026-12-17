@@ -7,7 +7,7 @@ Built for the Government of Rwanda "AI for Public Good Challenge", use case #13 
 
 > Suggestions only. Ihuza ranks and shows evidence; it does not predict who will win. A person decides.
 
-Live demo: https://ihuzaai.streamlit.app/ · Full write-up: [reports/Ihuza_ai_Project_Report.pdf](reports/Ihuza_ai_Project_Report.pdf)
+Live demo: https://ihuzaai.streamlit.app/ · Full write-up: [src/reports/Ihuza_ai_Project_Report.pdf](src/reports/Ihuza_ai_Project_Report.pdf)
 
 ## 1. Executive summary
 
@@ -23,7 +23,7 @@ Live demo: https://ihuzaai.streamlit.app/ · Full write-up: [reports/Ihuza_ai_Pr
     evidence ("took part in 9 related tenders, won 3"), plus *emerging suppliers* and
     *woman-led* views.
 - **Evidence it works** (tested once on data the model never saw; all figures below come from
-  [`artifacts/metadata.json`](artifacts/metadata.json), [reports/evaluation.md](reports/evaluation.md)):
+  [`src/artifacts/metadata.json`](src/artifacts/metadata.json), [src/reports/evaluation.md](src/reports/evaluation.md)):
 
 | Test | Ihuza | Best simple baseline |
 |---|---|---|
@@ -48,7 +48,7 @@ Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 
   bidders, awards and award dates, supplier country.
 - Not used: contract amounts (unreliable), and any contact data. Contact names, emails and phone
   numbers in the source are never read.
-- Raw and processed data are never committed (`data/` is git-ignored). Tables and known data
+- Raw and processed data are never committed (`src/data/` is git-ignored). Tables and known data
   issues: [docs/data_dictionary.md](docs/data_dictionary.md).
 
 ## 3. How it works
@@ -84,7 +84,7 @@ on 2024; profiles 2018-2024 to test on 2025; deployed profiles 2018-2025 checked
 
 - **Measures:** Hit@5/10, MRR, NDCG@5, Recall@5, Precision@5, off-category rate, coverage and
   exposure, with 95% bootstrap intervals and paired comparisons
-  ([reports/evaluation.md](reports/evaluation.md), `python scripts/evaluate_extended.py`).
+  ([src/reports/evaluation.md](src/reports/evaluation.md), `python -m ihuza.pipeline.evaluate_extended`).
 - **v2 vs v1:** no significant difference in Hit@5 (paired difference -0.8 points
   [-1.7, 0.2]); v2 cuts wrong-trade suggestions from 4.7% to 3.4% (unfiltered) and is the one
   that passes the wrong-trade regression tests.
@@ -106,13 +106,13 @@ on 2024; profiles 2018-2024 to test on 2025; deployed profiles 2018-2025 checked
 ```powershell
 pip install -r requirements.txt
 pip install -e .                        # the ihuza package from src/
-python scripts/build_data.py            # raw CSVs -> data/processed (~4 min; needs data/raw/)
-python scripts/train_model.py           # tune 2024, test 2025, save artifacts/ (~11 min)
-python scripts/build_db.py              # reference database: suppliers, buyers, 2026 tenders
-python scripts/build_evidence.py        # evidence index for the explanations (~10 s)
-python scripts/evaluate_extended.py     # intervals, leakage, cold start, 2026 (~1 min)
-streamlit run app/streamlit_app.py      # dashboard at http://localhost:8501
-uvicorn api.main:app --reload           # API docs at http://127.0.0.1:8000/docs
+python -m ihuza.pipeline.build_data            # raw CSVs -> src/data/processed (~4 min; needs src/data/raw/)
+python -m ihuza.pipeline.train_model           # tune 2024, test 2025, save src/artifacts/ (~11 min)
+python -m ihuza.pipeline.build_db              # reference database: suppliers, buyers, 2026 tenders
+python -m ihuza.pipeline.build_evidence        # evidence index for the explanations (~10 s)
+python -m ihuza.pipeline.evaluate_extended     # intervals, leakage, cold start, 2026 (~1 min)
+streamlit run src/ihuza/dashboard/streamlit_app.py      # dashboard at http://localhost:8501
+uvicorn ihuza.api.main:app --reload           # API docs at http://127.0.0.1:8000/docs
 python -m pytest -q                     # 93 tests
 ```
 
@@ -141,8 +141,8 @@ POST /match/business
 
 - **No contact data** is read or stored. 60 suppliers whose names look like individual persons
   are shown as *"Individual supplier (name withheld)"* and are not searchable by name.
-- **Feedback is separate from the shipped data:** `artifacts/ihuza.db` is read-only reference
-  data; feedback and request logs go to `data/runtime/feedback.db` (git-ignored, path set by
+- **Feedback is separate from the shipped data:** `src/artifacts/ihuza.db` is read-only reference
+  data; feedback and request logs go to `src/data/runtime/feedback.db` (git-ignored, path set by
   `IHUZA_FEEDBACK_DB`). Comments, export and monitoring need `IHUZA_ADMIN_TOKEN`; with no token
   set they stay closed.
 - **Rate limit:** `IHUZA_RATE_LIMIT` requests per minute per client (default off).
@@ -152,8 +152,8 @@ POST /match/business
 
 ## 8. Deployment
 
-Streamlit Community Cloud runs `app/streamlit_app.py` from this repository (needs the committed
-`artifacts/`: model, metadata, `ihuza.db`, `evidence.joblib`). Set `IHUZA_ADMIN_TOKEN` as a
+Streamlit Community Cloud runs `src/ihuza/dashboard/streamlit_app.py` from this repository (needs the committed
+`src/artifacts/`: model, metadata, `ihuza.db`, `evidence.joblib`). Set `IHUZA_ADMIN_TOKEN` as a
 secret. The Docker image (`Dockerfile`) serves the dashboard or, with `SERVICE=api`, the API;
 see [docs/deployment.md](docs/deployment.md). A free host resets the feedback file on restart:
 download it from *Feedback -> Administrator* after each test session.

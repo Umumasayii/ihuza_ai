@@ -3,8 +3,8 @@
 Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0.
 (https://data.open-contracting.org/en/publication/145, bulk CSV release of 2026-12-03)
 
-Raw files live in `data/raw/full/` and processed tables in `data/processed/`. **Both are git-ignored and never committed.**
-Rebuild everything with `python scripts/build_data.py` (about 1 minute once the CSVs are extracted).
+Raw files live in `src/data/raw/full/` and processed tables in `src/data/processed/`. **Both are git-ignored and never committed.**
+Rebuild everything with `python -m ihuza.pipeline.build_data` (about 1 minute once the CSVs are extracted).
 
 ## Inputs used
 

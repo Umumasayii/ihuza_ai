@@ -1,11 +1,11 @@
 # 3-minute demo script, pitch and key lines
 
-Every number below comes from `artifacts/metadata.json` / `reports/evaluation.md` (model
+Every number below comes from `src/artifacts/metadata.json` / `src/reports/evaluation.md` (model
 ihuza-v2) and every example was checked against the current app on 16 Dec 2026.
 **Bold** = what to click.
 
 ## Before you start (not part of the 3 minutes)
-- Open https://ihuzaai.streamlit.app/ (or locally `streamlit run app/streamlit_app.py`).
+- Open https://ihuzaai.streamlit.app/ (or locally `streamlit run src/ihuza/dashboard/streamlit_app.py`).
 - Run each example once so it answers instantly (the first search loads the model).
 - Back-up without internet: run locally; last resort, the screenshots in the project report.
 

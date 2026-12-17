@@ -7,17 +7,17 @@ runs the FastAPI app in the same process. With `SERVICE=api`, it serves only the
 |---|---|
 | Container recipe | `Dockerfile` (python:3.11-slim, non-root user, health check, port `$PORT`, default 7860) |
 | Pinned runtime packages | `requirements-deploy.txt` (exact versions: the model is a pickle) |
-| What goes in the image | code (`src/ihuza`, `api`, `app`), `artifacts/` (model 38 MB, metadata, SQLite db), one figure. **No raw data** |
-| Bundle builder | `scripts/make_space.py` -> `dist/hf_space/` (about 55 MB; reference data only, no feedback) |
-| Deploy script | `scripts/deploy_space.py` (Hugging Face Spaces) |
+| What goes in the image | code (`src/ihuza`, `api`, `app`), `src/artifacts/` (model 38 MB, metadata, SQLite db), one figure. **No raw data** |
+| Bundle builder | `src/ihuza/pipeline/make_space.py` -> `dist/hf_space/` (about 55 MB; reference data only, no feedback) |
+| Deploy script | `src/ihuza/pipeline/deploy_space.py` (Hugging Face Spaces) |
 
 ## 1. Build the artifacts (once, or after retraining)
 
 ```powershell
-python scripts/build_data.py
-python scripts/train_model.py     # saves the slim model (same rankings, about half the size)
-python scripts/build_db.py
-python scripts/make_space.py      # -> dist/hf_space/
+python -m ihuza.pipeline.build_data
+python -m ihuza.pipeline.train_model     # saves the slim model (same rankings, about half the size)
+python -m ihuza.pipeline.build_db
+python -m ihuza.pipeline.make_space      # -> dist/hf_space/
 ```
 
 ## 2. Online: Hugging Face Spaces (free, builds the Dockerfile for you)
@@ -31,12 +31,12 @@ python scripts/make_space.py      # -> dist/hf_space/
    ```
 4. Deploy. Use your own username; `ihuza-ai` is the Space name.
    ```powershell
-   python scripts/deploy_space.py YOUR-HF-USERNAME/ihuza-ai
+   python -m ihuza.pipeline.deploy_space YOUR-HF-USERNAME/ihuza-ai
    ```
 5. Open `https://huggingface.co/spaces/YOUR-HF-USERNAME/ihuza-ai`. The first build takes about
    3–6 minutes; the **Logs** tab shows progress. When it says *Running*, the app is live.
 
-To redeploy after changes, run `python scripts/make_space.py` and then the deploy command again.
+To redeploy after changes, run `python -m ihuza.pipeline.make_space` and then the deploy command again.
 
 **No-terminal alternative:** create the Space on the website (SDK: **Docker**, blank template),
 then go to *Files -> Add file -> Upload files* and drag in the *contents* of `dist/hf_space/`,
@@ -72,7 +72,7 @@ installed, the same packages and start commands as the image:
 ## Limits of this deployment
 
 - **Feedback is not permanent on a free host.** Feedback and the request log live in
-  `data/runtime/feedback.db` (`IHUZA_FEEDBACK_DB`), apart from the shipped reference data,
+  `src/data/runtime/feedback.db` (`IHUZA_FEEDBACK_DB`), apart from the shipped reference data,
   and are reset when the host restarts. Download them from *Feedback -> Administrator* before
   restarting, or point `IHUZA_FEEDBACK_DB` at persistent storage.
 - **Admin access.** Set `IHUZA_ADMIN_TOKEN` (environment variable, Space secret or Streamlit
