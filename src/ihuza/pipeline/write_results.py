@@ -1,6 +1,6 @@
-"""artifacts/metadata.json -> reports/results.md + reports/fig_hit_at_5.png
+"""src/artifacts/metadata.json -> src/reports/results.md + src/reports/fig_hit_at_5.png
 
-    python scripts/write_results.py      (train_model.py calls this at the end)
+    python -m ihuza.pipeline.write_results      (train_model.py calls this at the end)
 """
 import json
 from pathlib import Path
@@ -10,9 +10,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
-META = ROOT / "artifacts" / "metadata.json"
-REPORTS = ROOT / "reports"
+ROOT = Path(__file__).resolve().parents[3]
+META = ROOT / "src" / "artifacts" / "metadata.json"
+REPORTS = ROOT / "src" / "reports"
 FIG = REPORTS / "fig_hit_at_5.png"
 
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
@@ -149,7 +149,7 @@ def main():
           "history-based method can find them.",
           "- The AI only suggests; a procurement officer decides.", ""]
     (REPORTS / "results.md").write_text("\n".join(L), encoding="utf-8")
-    print(f"wrote reports/results.md and {FIG.relative_to(ROOT)}")
+    print(f"wrote src/reports/results.md and {FIG.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

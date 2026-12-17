@@ -3,7 +3,7 @@
 The deployed model is built on 2018-2025. Tenders of 2026 that already have a winner are
 a second, fresh test, using exactly what the app uses. It also lists good demo examples.
 
-    python scripts/check_2026.py   -> reports/check_2026.md + reports/check_2026.json
+    python -m ihuza.pipeline.check_2026   -> src/reports/check_2026.md + src/reports/check_2026.json
 """
 import json
 import sqlite3
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 from ihuza.evaluate import metrics_from_ranks, pair_ranks  # noqa: E402
 from ihuza.load import clean_text  # noqa: E402
@@ -25,10 +25,10 @@ MAIN = "Ihuza v2 (text + categories + history)"
 V1_WEIGHTS = {"text": 1.0, "winsim": 0.5, "buyer": 0.05, "bidbuy": 0.02, "pop": 0.05,
               "recent": 0.3}
 
-MODEL = ROOT / "artifacts" / "ihuza_model.joblib"
-DB = ROOT / "artifacts" / "ihuza.db"
-OUT_MD = ROOT / "reports" / "check_2026.md"
-OUT_JSON = ROOT / "reports" / "check_2026.json"
+MODEL = ROOT / "src" / "artifacts" / "ihuza_model.joblib"
+DB = ROOT / "src" / "artifacts" / "ihuza.db"
+OUT_MD = ROOT / "src" / "reports" / "check_2026.md"
+OUT_JSON = ROOT / "src" / "reports" / "check_2026.json"
 
 
 def main():
