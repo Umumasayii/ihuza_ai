@@ -743,7 +743,10 @@ NAMES = {"Popularity (most past wins)": "Most popular firms",
          "Incumbent (past wins with this buyer, then popularity)": "Buyer's usual winners",
          "Ihuza without history (text + categories only)": "Ihuza, matching only",
          "Previous model v1 (no categories)": "Ihuza v1",
-         "Ihuza v2 (text + categories + history)": "Ihuza v2 (live)"}
+         "Ihuza v2 (text + categories + history)": "Ihuza v2",
+         "Ihuza v3 (0.3 x logistic regression + 0.7 x v2)": "Ihuza v3 (v2 + learned)"}
+LIVE = V.get("deployed_row") or "Ihuza v2 (text + categories + history)"
+V3_LIVE = LIVE.startswith("Ihuza v3")
 
 if PAGE == "model":
     status = [f"<span class='hz-dot {'' if OK else 'warn'}'></span>"
@@ -760,8 +763,9 @@ if PAGE == "model":
              ("Build profiles", "Each tender becomes a word profile (description, plan line, "
               "lots, items) plus its standard product categories (UNSPSC)."),
              ("Rank", "Suppliers: word and category match with the tenders they bid on and "
-              "won, plus small bonuses for experience and recent activity. Buyers: match with "
-              "what they bought before."),
+              "won, plus small bonuses for experience and recent activity"
+              + ("; a learned model (logistic regression, trained on past winners) adjusts the "
+                 "order" if V3_LIVE else "") + ". Buyers: match with what they bought before."),
              ("Check relevance", "A supplier is shown only if its past tenders share the "
               "request's words and product categories."),
              ("Show the evidence", "Each suggestion lists the real past tenders behind it. "
@@ -775,7 +779,8 @@ if PAGE == "model":
             "Built on 2018–2024, then tested once on 2025 goods tenders it had never seen.")
     full = APPV.get("full") or {}
     kpis([(pct(T25["Hit@5"]), "Real winner in the top 5",
-           f"2025 test, {T25.get('n_tenders', 0):,} tenders, all candidates", ""),
+           f"2025 test, {T25.get('n_tenders', 0):,} tenders"
+           + (", as ranked in the app" if V3_LIVE else ", all candidates"), ""),
           (pct(full.get("Hit@5")), "Same, as filtered in the app",
            "only relevant suppliers shown", "lake"),
           (pct(full.get("off_category@5")), "Suggestions from the wrong trade",
@@ -798,11 +803,13 @@ if PAGE == "model":
             "Request", ["full", "short"], default="full", key="rreq",
             format_func={"full": "Full tender text", "short": "Short request"}.get) or "full"
         src_res = res_all if request == "full" or not res_short else res_short
-        df = pd.DataFrame([{"Method": NAMES.get(n, n), "value": x.get(metric, 0),
-                            "Ihuza": n.startswith("Ihuza v2"),
+        df = pd.DataFrame([{"Method": NAMES.get(n, n) + (" (live)" if n == LIVE else ""),
+                            "value": x.get(metric, 0), "Ihuza": n == LIVE,
                             "MRR": x["MRR"], "Hit@10": x["Hit@10"]}
                            for n, x in src_res.items()])
-        title = ("2025 tenders with the real winner in the top 5 (all candidates, unfiltered)"
+        title = ("2025 tenders with the real winner in the top 5 "
+                 + ("(v3 ranked as in the app)" if V3_LIVE
+                    else "(all candidates, unfiltered)")
                  if metric == "Hit@5" else
                  "Top-5 suggestions with no past tenders in the tender's product family")
         base = alt.Chart(df).encode(

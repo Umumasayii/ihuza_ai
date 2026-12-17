@@ -27,15 +27,16 @@ Live demo: https://ihuzaai.streamlit.app/ · Full write-up: [src/reports/Ihuza_a
 
 | Test | Ihuza | Best simple baseline |
 |---|---|---|
-| 2025 tenders: real winner in top 5 (1,584 tenders, ~4,400 candidates) | **33.5%** [31.1, 35.9] | 12.9% (buyer's usual winners) |
-| Same, short one-line request | 27.2% | |
-| 2026 tenders, deployed model (1,180 tenders) | **28.3%** [25.8, 30.9] | 5.0% (most popular firms) |
+| 2025 tenders: real winner in top 5 (1,584 tenders, ~4,400 candidates) | **35.3%** (v2: 33.5% [31.1, 35.9]) | 12.9% (buyer's usual winners) |
+| Same, short one-line request | 28.6% (v2: 27.5%) | |
+| 2026 tenders, deployed model (1,180 tenders) | **30.3%** (v2: 28.6%) | 5.0% (most popular firms) |
 | Registered supplier: a real 2025 buyer in its top 5 (611 suppliers) | **47.6%** | |
 | Describe my business (no history): the tender's real buyer in top 5, 2025 (1,904) | **47.2%** [44.9, 49.4] | 11.3% (buyers with most tenders) |
-| Top-5 suggestions from the wrong trade, 2025 (lower is better) | **3.4%** (3.0% as shown in the app) | 30.3% (most popular firms) |
+| Top-5 suggestions from the wrong trade, 2025, as shown in the app (lower is better) | **3.0%** (short requests 8.5%; v2 7.7%) | 30.3% (most popular firms) |
 
-Square brackets: 95% bootstrap intervals. Picking 5 suppliers at random finds the winner about
-0.1% of the time.
+The live model is **v3**: v2 blended with a logistic regression (see section 3); v3 figures are
+with the app's relevance filter on. Square brackets: 95% bootstrap intervals. Picking 5
+suppliers at random finds the winner about 0.1% of the time.
 
 ## 2. Data
 
@@ -60,7 +61,13 @@ Source: Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 
    + 0.25 x category match + small history bonuses (bids for this buyer, past wins, recent
    activity). Weights were tuned on 2024 and fixed before the 2025 test. A supplier is shown
    only if it shares words *and* product categories with the request (no "pharmacy for
-   computers").
+   computers"). This is **v2**.
+   **v3 (live):** final score = 0.3 x a logistic regression + 0.7 x the v2 score (each scaled
+   0-1 per request). The logistic regression was trained on 2023 winners (full texts and short
+   requests) and reads v2's signals plus a BM25 word match and votes from the winners of the 50
+   most similar past tenders; it re-scores the 300 most relevant suppliers
+   (`src/ihuza/blend.py`). The emerging-supplier view and the buyer searches use v2 scoring.
+   Rollback: `IHUZA_SCORER=v2`.
 3. **Find buyers, registered business.** The supplier's profile is matched against the buyer
    profiles, plus the business's own history with each buyer.
 4. **Find buyers, describe my business (cold start).** The description is matched against
@@ -88,17 +95,24 @@ on 2024; profiles 2018-2024 to test on 2025; deployed profiles 2018-2025 checked
 - **v2 vs v1:** no significant difference in Hit@5 (paired difference -0.8 points
   [-1.7, 0.2]); v2 cuts wrong-trade suggestions from 4.7% to 3.4% (unfiltered) and is the one
   that passes the wrong-trade regression tests.
+- **v3 vs v2** ([src/reports/blend.md](src/reports/blend.md), notebooks/Model_comparison.ipynb):
+  15 models from five families were compared (tune on 2024, test once on 2025); a learned
+  logistic regression ranked first but showed more wrong-trade suggestions on short requests.
+  Six fixes were compared on 2024 and the 0.3 blend kept. Paired difference v3 - v2, Hit@5:
+  +1.8 points [+0.8, +2.7] on 2025 full texts, +1.1 [+0.1, +2.1] on short requests,
+  +1.7 [+0.6, +2.7] on 2026. Trade-off: emerging firms fill 8.9% of top-5 slots instead of
+  10.0% (-1.1 points [-1.4, -0.8]); the emerging-supplier view is unchanged.
 - **Leakage check:** profiles are cut by tender start year, so 1.5% of training wins were
   awarded after the cutoff. Rebuilding the profiles without them changes Hit@5 by 0.2 points
   [-0.1, 0.5]: no material leakage.
-- **Groups (2025 Hit@5):** woman-led winners 21.1% (492 tenders); emerging winners (0-3 past
-  wins) 6.9% (592); winners seen before 38.0% (1,396). 11.9% of tenders were won by firms with
-  no past record, which no history-based ranker can suggest. "Emerging" means few past wins in
+- **Groups (2025 Hit@5, v2; v3 in brackets):** woman-led winners 21.1% [23.0%] (492 tenders);
+  emerging winners (0-3 past wins) 6.9% [7.3%] (592); winners seen before 38.0% [40.0%]
+  (1,396). 11.9% of tenders were won by firms with no past record, which no history-based ranker can suggest. "Emerging" means few past wins in
   the records, not firm size: the data has no SME status.
 - **Emerging-supplier view:** among recently active firms with 0-3 wins, the real emerging
   winner is in the top 5 for 23.9% of such 2025 tenders (331). Five scoring variants were
   compared on 2024 and the best kept; the differences are within the intervals.
-- **Exposure:** emerging firms hold 9.8% of top-5 slots in the standard view (79.4% of
+- **Exposure (v2):** emerging firms hold 9.8% of top-5 slots in the standard view (79.4% of
   suppliers); woman-led firms 23.0% (25.0% of suppliers).
 
 ## 5. Run it
@@ -108,12 +122,13 @@ pip install -r requirements.txt
 pip install -e .                        # the ihuza package from src/
 python -m ihuza.pipeline.build_data            # raw CSVs -> src/data/processed (~4 min; needs src/data/raw/)
 python -m ihuza.pipeline.train_model           # tune 2024, test 2025, save src/artifacts/ (~11 min)
+python -m ihuza.pipeline.train_blend           # v3: logistic regression + blend, src/artifacts/blend.joblib (~2 min)
 python -m ihuza.pipeline.build_db              # reference database: suppliers, buyers, 2026 tenders
 python -m ihuza.pipeline.build_evidence        # evidence index for the explanations (~10 s)
 python -m ihuza.pipeline.evaluate_extended     # intervals, leakage, cold start, 2026 (~1 min)
 streamlit run src/ihuza/dashboard/streamlit_app.py      # dashboard at http://localhost:8501
 uvicorn ihuza.api.main:app --reload           # API docs at http://127.0.0.1:8000/docs
-python -m pytest -q                     # 93 tests
+python -m pytest -q                     # 108 tests
 ```
 
 The dashboard runs the API in the same process. To call a separate API set

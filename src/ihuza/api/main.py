@@ -65,7 +65,15 @@ async def lifespan(app: FastAPI):
     state["model"] = joblib.load(ARTIFACTS / "ihuza_model.joblib")
     evp = ARTIFACTS / "evidence.joblib"
     state["evidence"] = joblib.load(evp) if evp.exists() else None
-    state["metadata"] = json.loads((ARTIFACTS / "metadata.json").read_text(encoding="utf-8"))
+    meta = json.loads((ARTIFACTS / "metadata.json").read_text(encoding="utf-8"))
+    # v3 scorer: blend.joblib on top of the v2 model. IHUZA_SCORER=v2 (or no blend file)
+    # serves v2 alone, with v2's version and figures (metadata "rollback").
+    blp = ARTIFACTS / "blend.joblib"
+    use_blend = blp.exists() and os.environ.get("IHUZA_SCORER", "v3").lower() != "v2"
+    state["model"].blend = joblib.load(blp) if use_blend else None
+    if not use_blend and "rollback" in meta:
+        meta = {**meta, **meta["rollback"]}
+    state["metadata"] = meta
     state["db"] = Path(os.environ.get("IHUZA_DB", ARTIFACTS / "ihuza.db"))
     state["fdb"] = Path(os.environ.get("IHUZA_FEEDBACK_DB", db.FEEDBACK_DB_PATH))
     with db.connect(state["fdb"]) as con:
@@ -312,11 +320,12 @@ def version():
     """Single source of the figures shown anywhere in the app (from metadata.json)."""
     m = state["metadata"]
     res = m["test"]["results"]
-    last = list(res)[-1]                       # the deployed model is the last row
+    last = m.get("deployed_row", list(res)[-1])   # the model being served
     p = state["model"].prof
     with db.connect(state["fdb"]) as con:
         lat = db.latency_summary(con)
-    return {"model_version": m["model_version"], "built": m["built"], "weights": m["weights"],
+    return {"model_version": m["model_version"], "deployed_row": last,
+            "built": m["built"], "weights": m["weights"],
             "trained_on": m["trained_on"], "test_2025": res[last]["all"],
             "test_2025_short": (m["test"].get("results_short_request", {})
                                 .get(last, {}).get("all")),

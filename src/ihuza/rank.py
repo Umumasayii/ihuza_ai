@@ -165,14 +165,22 @@ class IhuzaModel:
             self._terms_cache = self.prof.vectorizer.get_feature_names_out()
         return self._terms_cache
 
-    def vectorize(self, text: str, expand: bool = False) -> sparse.csr_matrix:
-        """TF-IDF vector of a request. expand=True adds English equivalents of known
+    def request_text(self, text: str, expand: bool = False) -> str:
+        """Cleaned request text. expand=True adds English equivalents of known
         Kinyarwanda / French product words (lexicon.py); used for typed requests only, so
         tender texts are matched exactly as in the evaluation."""
         if expand:
             from ihuza.lexicon import expand as _expand
             text = _expand(text)[0]
-        return self.prof.vectorizer.transform([clean_text(text)]).tocsr()
+        return clean_text(text)
+
+    def vectorize(self, text: str, expand: bool = False) -> sparse.csr_matrix:
+        """TF-IDF vector of a request (see request_text)."""
+        return self.prof.vectorizer.transform([self.request_text(text, expand)]).tocsr()
+
+    # Optional v3 scorer (ihuza.blend.Blend), attached by the API when
+    # src/artifacts/blend.joblib is present; None = v2 scoring.
+    blend = None
 
     # ---- tender -> suppliers
     MODES = ("standard", "new_suppliers")
@@ -185,7 +193,8 @@ class IhuzaModel:
                        expand: bool = False) -> list[dict]:
         """Top-k suppliers for a tender text.
 
-        mode="standard"       tuned weights (text + history), all known suppliers
+        mode="standard"       tuned weights (text + history), all known suppliers; blended
+                              with the logistic regression when self.blend is set (v3)
         mode="new_suppliers"  only recently active suppliers with 0-3 past wins (history
                               favours incumbents), scored with EMERGING_WEIGHTS
         """
@@ -198,7 +207,13 @@ class IhuzaModel:
         b = self._bidx(buyer_id)
         f = tender_features(p, q, np.array([b]))
         rel = relevance(f, self.weights)[0]
-        if mode == "standard":
+        keep = self.relevant(rel, f)
+        blended = mode == "standard" and self.blend is not None
+        if blended:
+            # v3: 0.3 x logistic regression + 0.7 x v2 (ihuza/blend.py)
+            score = self.blend.score(p, q, [self.request_text(text, expand)], f, self.weights,
+                                     keep[None, :])[0]
+        elif mode == "standard":
             score = combine(f, self.weights)[0]
         else:
             # emerging firms have little history, so rank on relevance (+ the weights in
@@ -211,8 +226,11 @@ class IhuzaModel:
         if woman_led_only and self.supplier_flags is not None:
             wl = self.supplier_flags.woman_led.reindex(p.supplier_ids).fillna(False).to_numpy()
             score[~wl] = -np.inf
-        score[~self.relevant(rel, f)] = -np.inf
-        top = [i for i in np.argsort(-score)[:k] if np.isfinite(score[i]) and score[i] > 0]
+        score[~keep] = -np.inf
+        # v3 scores of weakly related suppliers (outside the 300 re-scored) are negative but
+        # still pass the relevance filter, exactly as in the evaluation
+        top = [i for i in np.argsort(-score)[:k]
+               if np.isfinite(score[i]) and (blended or score[i] > 0)]
         return [self._supplier_result(i, score[i], q, b, f) for i in top]
 
     # A supplier is shown only if it is about the request (thresholds set on 2024, see

@@ -5,6 +5,7 @@ src/data/processed/
 *.parquet
 *.joblib
 !src/artifacts/evidence.joblib
+!src/artifacts/blend.joblib
 
 # Python
 __pycache__/

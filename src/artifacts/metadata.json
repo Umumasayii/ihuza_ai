@@ -1,7 +1,7 @@
 {
-  "model_version": "ihuza-v2",
+  "model_version": "ihuza-v3",
   "trained_on": "Umucyo OCDS goods tenders 2018-2025 (final model)",
-  "built": "2026-12-16",
+  "built": "2026-12-17",
   "weights": {
     "text": 1.0,
     "winsim": 1.0,
@@ -11,7 +11,7 @@
     "pop": 0.1,
     "recent": 0.3
   },
-  "score_form": "text + winsim + cat + history, then relevance filter (word match and product-category overlap) before showing",
+  "score_form": "0.3 x logistic regression + 0.7 x v2 score (each scaled 0-1 per request, after the relevance filter); v2 = text + winsim + cat + history",
   "relevance_filter": {
     "min_word_match": 0.02,
     "min_category_overlap": 0.02,
@@ -21,16 +21,16 @@
     },
     "app_view_2025": {
       "full": {
-        "Hit@5": 0.3352272727272727,
-        "MRR": 0.25429951998999406,
+        "Hit@5": 0.3529040404040404,
+        "MRR": 0.2611819574499308,
         "avg_shown": 5.0,
-        "off_category@5": 0.03006711409395968
+        "off_category@5": 0.029798657718120847
       },
       "short": {
-        "Hit@5": 0.2746212121212121,
-        "MRR": 0.2044426574848404,
+        "Hit@5": 0.2859848484848485,
+        "MRR": 0.21472011608614877,
         "avg_shown": 4.989932885906041,
-        "off_category@5": 0.07612642905178213
+        "off_category@5": 0.08483221476510072
       }
     }
   },
@@ -192,6 +192,34 @@
           "MRR": 0.05328458261776173,
           "n_tenders": 592
         }
+      },
+      "Ihuza v3 (0.3 x logistic regression + 0.7 x v2)": {
+        "all": {
+          "Hit@5": 0.3529040404040404,
+          "Hit@10": 0.41603535353535354,
+          "MRR": 0.2611819574499308,
+          "n_tenders": 1584,
+          "off_category@5": 0.029798657718120847,
+          "avg_shown": 5.0
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.4004297994269341,
+          "Hit@10": 0.47206303724928367,
+          "MRR": 0.29635545888301595,
+          "n_tenders": 1396
+        },
+        "woman-led winners": {
+          "Hit@5": 0.22967479674796748,
+          "Hit@10": 0.3048780487804878,
+          "MRR": 0.15346464344984415,
+          "n_tenders": 492
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.07263513513513513,
+          "Hit@10": 0.08277027027027027,
+          "MRR": 0.05317273151301431,
+          "n_tenders": 592
+        }
       }
     },
     "results_short_request": {
@@ -327,6 +355,34 @@
           "Hit@5": 0.04391891891891892,
           "Hit@10": 0.052364864864864864,
           "MRR": 0.03284848460927966,
+          "n_tenders": 592
+        }
+      },
+      "Ihuza v3 (0.3 x logistic regression + 0.7 x v2)": {
+        "all": {
+          "Hit@5": 0.2859848484848485,
+          "Hit@10": 0.36426767676767674,
+          "MRR": 0.21472011608614877,
+          "n_tenders": 1584,
+          "off_category@5": 0.08483221476510072,
+          "avg_shown": 4.989932885906041
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.32449856733524357,
+          "Hit@10": 0.413323782234957,
+          "MRR": 0.243636578710931,
+          "n_tenders": 1396
+        },
+        "woman-led winners": {
+          "Hit@5": 0.17276422764227642,
+          "Hit@10": 0.25203252032520324,
+          "MRR": 0.11285991958579401,
+          "n_tenders": 492
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.04560810810810811,
+          "Hit@10": 0.057432432432432436,
+          "MRR": 0.03541591961869061,
           "n_tenders": 592
         }
       }
@@ -934,5 +990,301 @@
       "cat": 0.0,
       "related": 0.05
     }
+  },
+  "rollback": {
+    "model_version": "ihuza-v2",
+    "weights": {
+      "text": 1.0,
+      "winsim": 1.0,
+      "cat": 0.25,
+      "buyer": 0.0,
+      "bidbuy": 0.1,
+      "pop": 0.1,
+      "recent": 0.3
+    },
+    "score_form": "text + winsim + cat + history, then relevance filter (word match and product-category overlap) before showing",
+    "relevance_filter": {
+      "min_word_match": 0.02,
+      "min_category_overlap": 0.02,
+      "winners_kept": {
+        "full": 0.8768564356435643,
+        "short": 0.7487623762376238
+      },
+      "app_view_2025": {
+        "full": {
+          "Hit@5": 0.3352272727272727,
+          "MRR": 0.25429951998999406,
+          "avg_shown": 5.0,
+          "off_category@5": 0.03006711409395968
+        },
+        "short": {
+          "Hit@5": 0.2746212121212121,
+          "MRR": 0.2044426574848404,
+          "avg_shown": 4.989932885906041,
+          "off_category@5": 0.07612642905178213
+        }
+      }
+    },
+    "built": "2026-12-16",
+    "deployed_row": "Ihuza v2 (text + categories + history)"
+  },
+  "deployed_row": "Ihuza v3 (0.3 x logistic regression + 0.7 x v2)",
+  "blend": {
+    "file": "src/artifacts/blend.joblib",
+    "size_mb": 31.1,
+    "lr_share": 0.3,
+    "candidates_per_request": 300,
+    "knn_tenders": 50,
+    "features": [
+      "text",
+      "winsim",
+      "cat",
+      "buyer",
+      "bidbuy",
+      "pop",
+      "recent",
+      "knn",
+      "bm25"
+    ],
+    "lr_weights_standardised": {
+      "text": 0.074,
+      "winsim": 0.069,
+      "cat": 0.281,
+      "buyer": 0.139,
+      "bidbuy": 0.094,
+      "pop": 0.288,
+      "recent": 0.914,
+      "knn": 0.154,
+      "bm25": 0.607
+    },
+    "trained_on": "2023 tenders, profiles 2018-2022, full texts + short requests",
+    "training_rows": {
+      "rows": 1210200,
+      "winners": 3339
+    },
+    "chosen_on": "2024, among six fixes (notebooks/Model_comparison.ipynb, section 9)",
+    "test_2025": {
+      "full": {
+        "v2": {
+          "all": {
+            "Hit@5": 0.3352272727272727,
+            "Hit@10": 0.4027777777777778,
+            "MRR": 0.25429951998999406,
+            "n_tenders": 1584,
+            "off_category@5": 0.03006711409395968,
+            "avg_shown": 5.0
+          },
+          "warm (winner seen before)": {
+            "Hit@5": 0.38037249283667623,
+            "Hit@10": 0.45702005730659023,
+            "MRR": 0.28854616021787294,
+            "n_tenders": 1396
+          },
+          "woman-led winners": {
+            "Hit@5": 0.21341463414634146,
+            "Hit@10": 0.28252032520325204,
+            "MRR": 0.15330404655580426,
+            "n_tenders": 492
+          },
+          "emerging winners (0-3 past wins)": {
+            "Hit@5": 0.06925675675675676,
+            "Hit@10": 0.08108108108108109,
+            "MRR": 0.05409293097017246,
+            "n_tenders": 592
+          }
+        },
+        "v3": {
+          "all": {
+            "Hit@5": 0.3529040404040404,
+            "Hit@10": 0.41603535353535354,
+            "MRR": 0.2611819574499308,
+            "n_tenders": 1584,
+            "off_category@5": 0.029798657718120847,
+            "avg_shown": 5.0
+          },
+          "warm (winner seen before)": {
+            "Hit@5": 0.4004297994269341,
+            "Hit@10": 0.47206303724928367,
+            "MRR": 0.29635545888301595,
+            "n_tenders": 1396
+          },
+          "woman-led winners": {
+            "Hit@5": 0.22967479674796748,
+            "Hit@10": 0.3048780487804878,
+            "MRR": 0.15346464344984415,
+            "n_tenders": 492
+          },
+          "emerging winners (0-3 past wins)": {
+            "Hit@5": 0.07263513513513513,
+            "Hit@10": 0.08277027027027027,
+            "MRR": 0.05317273151301431,
+            "n_tenders": 592
+          }
+        },
+        "v3_minus_v2": {
+          "Hit@5": [
+            0.017676767676767676,
+            0.008207070707070708,
+            0.027146464646464648
+          ],
+          "MRR": [
+            0.006882437459936651,
+            0.0002353292531445772,
+            0.013679880250038358
+          ]
+        }
+      },
+      "emerging_in_top5": {
+        "v2": 0.09999999999999999,
+        "v3": 0.08901515151515152,
+        "v3_minus_v2": [
+          -0.010984848484848484,
+          -0.01426767676767677,
+          -0.007702020202020203
+        ]
+      },
+      "short": {
+        "v2": {
+          "all": {
+            "Hit@5": 0.2746212121212121,
+            "Hit@10": 0.34595959595959597,
+            "MRR": 0.2044426574848404,
+            "n_tenders": 1584,
+            "off_category@5": 0.07744966442953016,
+            "avg_shown": 4.989932885906041
+          },
+          "warm (winner seen before)": {
+            "Hit@5": 0.3116045845272206,
+            "Hit@10": 0.39255014326647564,
+            "MRR": 0.23197504975357247,
+            "n_tenders": 1396
+          },
+          "woman-led winners": {
+            "Hit@5": 0.16869918699186992,
+            "Hit@10": 0.23170731707317074,
+            "MRR": 0.1131500103930596,
+            "n_tenders": 492
+          },
+          "emerging winners (0-3 past wins)": {
+            "Hit@5": 0.04560810810810811,
+            "Hit@10": 0.05574324324324324,
+            "MRR": 0.034524407631421956,
+            "n_tenders": 592
+          }
+        },
+        "v3": {
+          "all": {
+            "Hit@5": 0.2859848484848485,
+            "Hit@10": 0.36426767676767674,
+            "MRR": 0.21472011608614877,
+            "n_tenders": 1584,
+            "off_category@5": 0.08483221476510072,
+            "avg_shown": 4.989932885906041
+          },
+          "warm (winner seen before)": {
+            "Hit@5": 0.32449856733524357,
+            "Hit@10": 0.413323782234957,
+            "MRR": 0.243636578710931,
+            "n_tenders": 1396
+          },
+          "woman-led winners": {
+            "Hit@5": 0.17276422764227642,
+            "Hit@10": 0.25203252032520324,
+            "MRR": 0.11285991958579401,
+            "n_tenders": 492
+          },
+          "emerging winners (0-3 past wins)": {
+            "Hit@5": 0.04560810810810811,
+            "Hit@10": 0.057432432432432436,
+            "MRR": 0.03541591961869061,
+            "n_tenders": 592
+          }
+        },
+        "v3_minus_v2": {
+          "Hit@5": [
+            0.011363636363636364,
+            0.0012626262626262627,
+            0.020833333333333332
+          ],
+          "MRR": [
+            0.010277458601308381,
+            0.003774627165085594,
+            0.016861233567104093
+          ]
+        }
+      }
+    },
+    "check_2026": {
+      "v2": {
+        "all": {
+          "Hit@5": 0.28559322033898304,
+          "Hit@10": 0.3644067796610169,
+          "MRR": 0.2093009696745395,
+          "n_tenders": 1180
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.32782101167315175,
+          "Hit@10": 0.4182879377431907,
+          "MRR": 0.24024819476260373,
+          "n_tenders": 1028
+        },
+        "woman-led winners": {
+          "Hit@5": 0.2537764350453172,
+          "Hit@10": 0.3293051359516616,
+          "MRR": 0.1791146319475105,
+          "n_tenders": 331
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.06359649122807018,
+          "Hit@10": 0.08333333333333333,
+          "MRR": 0.04216199539416962,
+          "n_tenders": 456
+        }
+      },
+      "v3": {
+        "all": {
+          "Hit@5": 0.30254237288135594,
+          "Hit@10": 0.37457627118644066,
+          "MRR": 0.22226322369259857,
+          "n_tenders": 1180
+        },
+        "warm (winner seen before)": {
+          "Hit@5": 0.3472762645914397,
+          "Hit@10": 0.42996108949416345,
+          "MRR": 0.25512704665103725,
+          "n_tenders": 1028
+        },
+        "woman-led winners": {
+          "Hit@5": 0.27492447129909364,
+          "Hit@10": 0.338368580060423,
+          "MRR": 0.17237332396379806,
+          "n_tenders": 331
+        },
+        "emerging winners (0-3 past wins)": {
+          "Hit@5": 0.06140350877192982,
+          "Hit@10": 0.08333333333333333,
+          "MRR": 0.04422693241054552,
+          "n_tenders": 456
+        }
+      },
+      "v3_minus_v2": {
+        "Hit@5": [
+          0.01694915254237288,
+          0.005932203389830509,
+          0.02711864406779661
+        ],
+        "MRR": [
+          0.012962254018059088,
+          0.005620534566215433,
+          0.020669744008405423
+        ]
+      },
+      "n_tenders": 1180
+    },
+    "ms_per_search": {
+      "v2": 380.7,
+      "v3": 376.8
+    },
+    "rollback": "set IHUZA_SCORER=v2, or remove src/artifacts/blend.joblib"
   }
 }
