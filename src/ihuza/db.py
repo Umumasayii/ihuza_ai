@@ -1,19 +1,19 @@
 """Two SQLite files:
 
-  artifacts/ihuza.db   REFERENCE data, shipped with the app (read-only at run time):
+  src/artifacts/ihuza.db   REFERENCE data, shipped with the app (read-only at run time):
                        suppliers, buyers and the 2026 goods tenders (`open_tenders`, a
                        historical table name: it holds every 2026 goods tender, with its
                        status and deadline as published, not only open ones). The model was
                        built on 2018-2025, so these tenders are unseen. Real winners (where
                        awarded) are kept only to check a suggestion; never used for ranking.
   feedback.db          RUNTIME data, never shipped: users' feedback and the request log.
-                       Default data/runtime/feedback.db (git-ignored); set IHUZA_FEEDBACK_DB.
+                       Default src/data/runtime/feedback.db (git-ignored); set IHUZA_FEEDBACK_DB.
 
 Privacy: no contact data is stored. Suppliers that look like individual persons (name rule,
 is_company = 0) have their names withheld in the shipped database and are not searchable by
 name. Feedback holds IDs, a vote and an optional short comment.
 
-Build:  python scripts/build_db.py      (after build_data.py)
+Build:  python -m ihuza.pipeline.build_db      (after build_data.py)
 """
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-DB_PATH = Path(os.environ.get("IHUZA_DB", ROOT / "artifacts" / "ihuza.db"))
+DB_PATH = Path(os.environ.get("IHUZA_DB", ROOT / "src" / "artifacts" / "ihuza.db"))
 FEEDBACK_DB_PATH = Path(os.environ.get("IHUZA_FEEDBACK_DB",
-                                       ROOT / "data" / "runtime" / "feedback.db"))
+                                       ROOT / "src" / "data" / "runtime" / "feedback.db"))
 OPEN_YEAR = 2026
 WITHHELD = "Individual supplier (name withheld)"
 

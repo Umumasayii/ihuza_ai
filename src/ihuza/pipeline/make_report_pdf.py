@@ -1,7 +1,7 @@
-"""Build the project report PDF: reports/Ihuza_ai_Project_Report.pdf
+"""Build the project report PDF: src/reports/Ihuza_ai_Project_Report.pdf
 
-All numbers are read from the processed data and artifacts/metadata.json.
-    python scripts/make_report_pdf.py
+All numbers are read from the processed data and src/artifacts/metadata.json.
+    python -m ihuza.pipeline.make_report_pdf
 """
 import json
 from datetime import date
@@ -17,13 +17,13 @@ from reportlab.lib.units import cm
 from reportlab.platypus import (Image, KeepTogether, ListFlowable, ListItem, PageBreak,
                                 Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
 
-ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "reports" / "Ihuza_ai_Project_Report.pdf"
-PROC = ROOT / "data" / "processed"
-META = json.loads((ROOT / "artifacts" / "metadata.json").read_text(encoding="utf-8"))
-CHECK26 = ROOT / "reports" / "check_2026.json"
-FEEDBACK_CSV = ROOT / "reports" / "feedback_log.csv"
-N_TESTS = sum(l.startswith("def test_") for f in (ROOT / "tests").glob("test_*.py")
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / "src" / "reports" / "Ihuza_ai_Project_Report.pdf"
+PROC = ROOT / "src" / "data" / "processed"
+META = json.loads((ROOT / "src" / "artifacts" / "metadata.json").read_text(encoding="utf-8"))
+CHECK26 = ROOT / "src" / "reports" / "check_2026.json"
+FEEDBACK_CSV = ROOT / "src" / "reports" / "feedback_log.csv"
+N_TESTS = sum(l.startswith("def test_") for f in (ROOT / "src" / "tests").glob("test_*.py")
               for l in f.read_text(encoding="utf-8").splitlines())
 
 BLUE = colors.HexColor("#1b64be")
@@ -481,7 +481,7 @@ def build():
                 "real product families (the 'pharmacy for computers' error). Lower is better.",
                 "small"),
               Spacer(1, 6),
-              Image(str(ROOT / "reports" / "fig_hit_at_5.png"), width=15 * cm, height=6 * cm),
+              Image(str(ROOT / "src" / "reports" / "fig_hit_at_5.png"), width=15 * cm, height=6 * cm),
               Spacer(1, 6),
               P(f"Ihuza finds the real winner in its top 5 for about 1 in 3 tenders: "
                 f"{ih['Hit@5'] / pop['Hit@5']:.1f}× the popularity rule and "
@@ -555,7 +555,7 @@ def build():
               P("Package and saved model", "h2"),
               P("The code is an installable Python package (<font face='Courier'>pip install -e "
                 ".</font>, source in <font face='Courier'>src/ihuza</font>). Training saves "
-                "<font face='Courier'>artifacts/ihuza_model.joblib</font> (50 MB, float32 storage "
+                "<font face='Courier'>src/artifacts/ihuza_model.joblib</font> (50 MB, float32 storage "
                 "with identical rankings) and <font face='Courier'>metadata.json</font> "
                 "(version, weights, all metrics)."),
               P("API (FastAPI)", "h2"),
@@ -592,9 +592,9 @@ def build():
                      ["Feedback & monitoring", "Feedback received; requests and latency"]],
                     [4.2 * cm, 12.8 * cm]),
               Spacer(1, 8),
-              Table([[Image(str(ROOT / "reports" / "figures" / "dashboard_tender_match.jpg"),
+              Table([[Image(str(ROOT / "src" / "reports" / "figures" / "dashboard_tender_match.jpg"),
                             width=8.4 * cm, height=6.3 * cm),
-                      Image(str(ROOT / "reports" / "figures" / "dashboard_results.jpg"),
+                      Image(str(ROOT / "src" / "reports" / "figures" / "dashboard_results.jpg"),
                             width=8.4 * cm, height=6.3 * cm)]],
                     colWidths=[8.5 * cm, 8.5 * cm]),
               P("Left: an unseen 2026 fuel tender from Kibogora Hospital. Ihuza ranks the real "
@@ -625,10 +625,10 @@ def build():
               P("Manual checks: every dashboard tab was clicked through in a browser. Issues found "
                 "and fixed: buyers with tiny histories ranked first (now need at least 5 tenders), "
                 "filler words in reasons, cut-off buttons, grammar, and suppliers from the wrong "
-                "trade (model v2, see reports/model_checks.md).", "small"),
+                "trade (model v2, see src/reports/model_checks.md).", "small"),
               P("<b>User feedback.</b> The feedback buttons store each vote with the model "
                 "version; the dashboard can download all feedback as CSV and "
-                "<font face='Courier'>scripts/export_feedback.py</font> turns it into a log. "
+                "<font face='Courier'>src/ihuza/pipeline/export_feedback.py</font> turns it into a log. "
                 "The test plan (who, tasks, questions) and the log of feedback, decision and "
                 "change are in <font face='Courier'>docs/user_feedback.md</font>.", "small")]
     if FEEDBACK_CSV.exists():
@@ -654,13 +654,13 @@ def build():
                        "image build happens on the host."]),
               P("Reproduce everything", "h2"),
               P("pip install -r requirements.txt &amp;&amp; pip install -e .<br/>"
-                "python scripts/build_data.py&nbsp;&nbsp;&nbsp;&nbsp;# ~2 min<br/>"
-                "python scripts/train_model.py&nbsp;&nbsp;&nbsp;# ~7 min<br/>"
-                "python scripts/build_db.py<br/>"
+                "python -m ihuza.pipeline.build_data&nbsp;&nbsp;&nbsp;&nbsp;# ~2 min<br/>"
+                "python -m ihuza.pipeline.train_model&nbsp;&nbsp;&nbsp;# ~7 min<br/>"
+                "python -m ihuza.pipeline.build_db<br/>"
                 "python -m pytest -q<br/>"
-                "streamlit run app/streamlit_app.py<br/>"
-                "python scripts/make_space.py<br/>"
-                "python scripts/deploy_space.py &lt;hf-user&gt;/ihuza-ai", "code")]
+                "streamlit run src/ihuza/dashboard/streamlit_app.py<br/>"
+                "python -m ihuza.pipeline.make_space<br/>"
+                "python -m ihuza.pipeline.deploy_space &lt;hf-user&gt;/ihuza-ai", "code")]
 
     # ---------------- 8 responsible AI
     story += [P("8. Responsible AI", "h1"),

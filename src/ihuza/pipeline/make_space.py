@@ -4,20 +4,20 @@ It holds exactly what the Docker image needs (code, model, database, figure) plu
 README with the Hugging Face Spaces header. Upload the folder's contents to a Docker
 Space, or `docker build` it anywhere. No raw data is included.
 
-    python scripts/make_space.py
+    python -m ihuza.pipeline.make_space
 """
 import shutil
 import sqlite3
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "dist" / "hf_space"
 
 FILES = [
     "Dockerfile", ".dockerignore", "requirements-deploy.txt", ".streamlit/config.toml",
-    "artifacts/ihuza_model.joblib", "artifacts/metadata.json", "artifacts/ihuza.db",
-    "artifacts/evidence.joblib",
-    "reports/fig_hit_at_5.png",
+    "src/artifacts/ihuza_model.joblib", "src/artifacts/metadata.json", "src/artifacts/ihuza.db",
+    "src/artifacts/evidence.joblib",
+    "src/reports/fig_hit_at_5.png",
 ]
 DIRS = ["src/ihuza"]
 
@@ -66,11 +66,11 @@ def main():
         (OUT / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / f, OUT / f)
     for d in DIRS:
-        shutil.copytree(ROOT / d, OUT / d, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(ROOT / d, OUT / d, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "pipeline"))
     (OUT / "README.md").write_text(README, encoding="utf-8")
 
     # start the deployed copy with empty feedback and request log
-    con = sqlite3.connect(OUT / "artifacts" / "ihuza.db")
+    con = sqlite3.connect(OUT / "src" / "artifacts" / "ihuza.db")
     con.execute("DELETE FROM feedback")
     con.execute("DELETE FROM request_log")
     con.commit()
