@@ -229,6 +229,18 @@ def overview(con, recent_from: int = 2024, top: int = 10) -> dict:
     }
 
 
+def all_open_tenders(con) -> list[dict]:
+    """Every 2026 goods tender with its text and published status (for matching)."""
+    out = []
+    for r in con.execute("SELECT ocid, start_date, end_date, tender_status, buyer_id, "
+                         "buyer_name, title, text, winner_ids FROM open_tenders"):
+        d = dict(r)
+        d["status"] = tender_status(d)
+        d.pop("winner_ids", None)
+        out.append(d)
+    return out
+
+
 def search_open_tenders(con, q: str = "", limit: int = 20) -> list[dict]:
     """2026 goods tenders matching q, with their published status (see tender_status)."""
     like = f"%{q.strip().lower()}%"

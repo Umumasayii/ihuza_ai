@@ -244,3 +244,32 @@ def test_descriptions_hold_no_contact_data(client):
     assert rows and all(isinstance(d, str) for d in rows)
     assert not [d for d in rows if "@" in d or re.search(r"\+?\d{3}[ -]?\d{3}[ -]?\d{3}", d)]
 
+
+def test_opportunities_match_products(client):
+    r = client.post("/match/opportunities", json={"products": "diesel and petrol fuel", "k": 5})
+    assert r.status_code == 200
+    body = r.json()
+    sugg = body["suggestions"]
+    assert 1 <= len(sugg) <= 5 and body["n_considered"] > 1000
+    assert [s["rank"] for s in sugg] == list(range(1, len(sugg) + 1))
+    assert all(a["similarity"] >= b["similarity"] for a, b in zip(sugg, sugg[1:]))
+    assert any(w in ("fuel", "diesel", "petrol") for w in sugg[0]["shared_words"])
+    assert "Umucyo" in body["disclaimer"]
+
+
+def test_opportunities_not_awarded_filter(client):
+    r = client.post("/match/opportunities",
+                    json={"products": "laptops, desktop computers and printers",
+                          "status": "not_awarded", "k": 25})
+    if r.status_code == 422:            # every close tender may already be awarded
+        return
+    assert all(s["status"] != "awarded" for s in r.json()["suggestions"])
+
+
+def test_opportunities_kinyarwanda_and_validation(client):
+    r = client.post("/match/opportunities", json={"products": "ifu y'ibigori n'ibishyimbo"})
+    assert r.status_code == 200 and r.json()["translated_words"]
+    assert client.post("/match/opportunities", json={"products": "zzqx wvvk"}).status_code == 422
+    assert client.post("/match/opportunities", json={"products": "ab"}).status_code == 422
+    assert client.post("/match/opportunities",
+                       json={"products": "fuel", "k": 99}).status_code == 422

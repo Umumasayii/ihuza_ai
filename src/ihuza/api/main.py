@@ -14,6 +14,7 @@ Endpoints
     POST /match/tender        tender (ocid or free text) -> top-k suppliers with evidence
     POST /match/supplier      registered supplier -> top-k public buyers with evidence
     POST /match/business      business description (no history needed) -> public buyers
+    POST /match/opportunities products a business supplies -> closest 2026 goods tenders
     POST /feedback            user marks a suggestion helpful / not helpful
     GET  /feedback/summary    feedback counts (comments only with the admin token)
     GET  /feedback/export     all feedback                       [admin token]
@@ -250,6 +251,38 @@ class BusinessMatch(BaseModel):
     disclaimer: str = DISCLAIMER
 
 
+class OpportunityQuery(Strict):
+    products: str = Field(min_length=3, max_length=2_000,
+                          description="What the business supplies, e.g. 'maize flour, beans'")
+    status: Literal["any", "not_awarded"] = Field(
+        "any", description="'not_awarded' hides tenders that already have a published award")
+    k: int = Field(10, ge=1, le=25)
+
+
+class Opportunity(BaseModel):
+    rank: int
+    ocid: str
+    title: str
+    buyer_id: str
+    buyer_name: str
+    published: str | None = None
+    deadline: str | None = None
+    status: str = Field(description="As published in the open-data release")
+    shared_words: list[str] = []
+    similarity: float = Field(description="Word overlap with the request: orders results, "
+                                          "not a probability")
+
+
+class OpportunityMatch(BaseModel):
+    query_id: str
+    suggestions: list[Opportunity]
+    n_considered: int
+    translated_words: list[str] = []
+    model_version: str
+    disclaimer: str = ("2026 tenders as published in the open-data release; check Umucyo for "
+                       "the current status and full documents before bidding.")
+
+
 class Feedback(Strict):
     kind: Literal["tender", "supplier", "business"]
     query_id: str = Field(min_length=1, max_length=200)
@@ -454,6 +487,51 @@ def match_business(body: BusinessQuery):
                          suggestions=[BuyerSuggestion(rank=i + 1, **r) for i, r in enumerate(res)],
                          translated_words=found, not_used=not_used,
                          model_version=model_version())
+
+
+def _tenders_2026():
+    """2026 tenders as word profiles, built once per process (about 1,600 short texts)."""
+    if "t26" not in state:
+        from ihuza.load import clean_text
+        with db.connect(state["db"]) as con:
+            rows = db.all_open_tenders(con)
+        X = state["model"].prof.vectorizer.transform(
+            [clean_text(f"{r['title']} {r['text'] or ''}") for r in rows]).tocsr()
+        state["t26"] = (rows, X)
+    return state["t26"]
+
+
+@app.post("/match/opportunities", response_model=OpportunityMatch)
+def match_opportunities(body: OpportunityQuery):
+    """For a business: the 2026 goods tenders closest to what it supplies, with the words
+    they share. Same text model as the rest of Ihuza; a tender is shown only if it shares
+    enough wording with the request (the evidence threshold used everywhere else)."""
+    from ihuza.lexicon import expand
+    model = state["model"]
+    rows, X = _tenders_2026()
+    q = model.vectorize(body.products, expand=True)
+    sims = np.asarray((X @ q.T).todense()).ravel()
+    keep = np.flatnonzero(sims >= ev_mod.RELATED_MIN)
+    if body.status == "not_awarded":
+        keep = np.array([i for i in keep if rows[i]["status"] != "awarded"], dtype=int)
+    if not len(keep):
+        raise HTTPException(422, "no 2026 tender is worded close to this description; name the "
+                                 "products you supply, e.g. 'maize flour, beans, cooking oil'")
+    top = keep[np.argsort(-sims[keep], kind="stable")][: body.k]
+    out = []
+    for n, i in enumerate(top, 1):
+        r = rows[i]
+        out.append(Opportunity(rank=n, ocid=r["ocid"], title=r["title"], buyer_id=r["buyer_id"],
+                               buyer_name=r["buyer_name"],
+                               published=(r.get("start_date") or "")[:10] or None,
+                               deadline=(r.get("end_date") or "")[:10] or None,
+                               status=r["status"],
+                               shared_words=model._shared_term_list(q, X[i]),
+                               similarity=round(float(sims[i]), 4)))
+    return OpportunityMatch(
+        query_id="opp:" + hashlib.sha1(body.products.encode()).hexdigest()[:12],
+        suggestions=out, n_considered=len(rows), translated_words=expand(body.products)[1],
+        model_version=model_version())
 
 
 @app.post("/feedback", status_code=201)
