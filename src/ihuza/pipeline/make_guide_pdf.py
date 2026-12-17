@@ -1,10 +1,10 @@
-"""Build the complete project guide: reports/Ihuza_ai_Complete_Guide.pdf
+"""Build the complete project guide: src/reports/Ihuza_ai_Complete_Guide.pdf
 
 A plain-language document covering the whole project: background, data, variables,
 feature engineering, model, results, how the system works, how to use it, and the
 project journey. Numbers are read from the data, the model metadata and the 2026 check.
 
-    python scripts/make_guide_pdf.py
+    python -m ihuza.pipeline.make_guide_pdf
 """
 import json
 import sys
@@ -20,14 +20,14 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Simpl
                                 Spacer, Table, TableStyle)
 from reportlab.platypus.tableofcontents import TableOfContents
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from make_report_pdf import (BLUE, GREY, INK, LIGHT, LINE, META, N_TESTS, ROOT, S, SOURCE,  # noqa
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ihuza.pipeline.make_report_pdf import (BLUE, GREY, INK, LIGHT, LINE, META, N_TESTS, ROOT, S, SOURCE,  # noqa
                              architecture_diagram, bullets, pct, pipeline_diagram, table, P)
 
-OUT = ROOT / "reports" / "Ihuza_ai_Complete_Guide.pdf"
-PROC = ROOT / "data" / "processed"
-FIG = ROOT / "reports" / "figures"
-C26 = json.loads((ROOT / "reports" / "check_2026.json").read_text(encoding="utf-8"))
+OUT = ROOT / "src" / "reports" / "Ihuza_ai_Complete_Guide.pdf"
+PROC = ROOT / "src" / "data" / "processed"
+FIG = ROOT / "src" / "reports" / "figures"
+C26 = json.loads((ROOT / "src" / "reports" / "check_2026.json").read_text(encoding="utf-8"))
 W = 17 * cm
 
 S["h3"] = ParagraphStyle("h3", parent=S["h2"], fontSize=10.5, leading=13.5, spaceBefore=6,
@@ -198,14 +198,14 @@ def build():
            H2("What was delivered"),
            table([["Deliverable", "Where"],
                   ["Cleaned dataset and data dictionary", "src/ihuza/load.py, docs/data_dictionary.md"],
-                  ["Trained, tested ranking model saved as a file", "artifacts/ihuza_model.joblib"],
+                  ["Trained, tested ranking model saved as a file", "src/artifacts/ihuza_model.joblib"],
                   ["Installable Python package", "src/ihuza (pip install -e .)"],
-                  ["Web API (FastAPI) with validation and monitoring", "api/main.py"],
-                  ["Database (SQLite) with 2026 tenders and feedback", "artifacts/ihuza.db"],
-                  ["Dashboard (Streamlit), 4 tabs", "app/streamlit_app.py"],
-                  [f"{N_TESTS} automated tests, all passing", "tests/test_api.py"],
-                  ["Docker container and online deployment files", "Dockerfile, scripts/"],
-                  ["Reports, demo script and user-testing plan", "reports/, docs/"]],
+                  ["Web API (FastAPI) with validation and monitoring", "src/ihuza/api/main.py"],
+                  ["Database (SQLite) with 2026 tenders and feedback", "src/artifacts/ihuza.db"],
+                  ["Dashboard (Streamlit), 4 tabs", "src/ihuza/dashboard/streamlit_app.py"],
+                  [f"{N_TESTS} automated tests, all passing", "src/tests/test_api.py"],
+                  ["Docker container and online deployment files", "Dockerfile, src/ihuza/pipeline/"],
+                  ["Reports, demo script and user-testing plan", "src/reports/, docs/"]],
                  [9 * cm, 8 * cm]),
            P("The AI only suggests; a person decides. Ihuza never awards a contract.", "small"),
            PageBreak()]
@@ -231,7 +231,7 @@ def build():
              "<b>PACE Advanced Applied AI</b> course, whose framework asks for:"),
            table([["Course step", "In this project"],
                   ["1. Train the model, with data exploration (EDA)", "Sections 4–8"],
-                  ["2. Save the model as .joblib", "artifacts/ihuza_model.joblib"],
+                  ["2. Save the model as .joblib", "src/artifacts/ihuza_model.joblib"],
                   ["3. Make the package", "src/ihuza, pyproject.toml"],
                   ["4. Develop the dashboard", "Streamlit app, section 10"],
                   ["5. Connect a database with the model", "SQLite, section 9"],
@@ -313,7 +313,7 @@ def build():
              "through the Open Contracting Data Registry (bulk CSV release, December 2026). "
              "It is open data under <b>CC BY-NC-SA 4.0</b>: free for non-commercial use, with "
              "credit to the source, and derived data shared under the same licence."),
-           P("The raw files stay on the laptop in <font face='Courier'>data/raw/</font> and are "
+           P("The raw files stay on the laptop in <font face='Courier'>src/data/raw/</font> and are "
              "<b>never</b> put on GitHub.", "small"),
            H2("4.2 Raw tables used"),
            P("The release has 14 linked tables. Eight are used; they join on the tender ID "
@@ -387,7 +387,7 @@ def build():
     # ------------------------------------------------------------------ 5 variables
     st += [H1("5. Variables (data dictionary)"),
            P("Every variable the project creates or uses, in plain words. Processed tables are "
-             "saved as Parquet files in <font face='Courier'>data/processed/</font> (not on "
+             "saved as Parquet files in <font face='Courier'>src/data/processed/</font> (not on "
              "GitHub)."),
            H2("5.1 Processed tables"),
            H3(f"tenders: {len(t):,} rows, one per tender"),
@@ -445,7 +445,7 @@ def build():
                  [2.4 * cm, 11.6 * cm, 3 * cm]),
            P("\"Log scale\" means log(1 + count): going from 0 to 5 wins counts much more than "
              "going from 100 to 105, so very big firms do not swamp everyone else.", "small"),
-           H2("5.3 Database tables (SQLite, artifacts/ihuza.db)"),
+           H2("5.3 Database tables (SQLite, src/artifacts/ihuza.db)"),
            table([["Table", "Contents"],
                   ["suppliers, buyers", "Copies of the tables above, for search and display"],
                   ["open_tenders", "1,629 goods tenders from 2026 (1,180 already awarded): ocid, "
@@ -470,8 +470,8 @@ def build():
              "cannot be sent in by mistake.", "small"),
            H2("5.5 Settings (environment variables)"),
            table([["Variable", "Purpose", "Default"],
-                  ["IHUZA_DB", "Path of the SQLite database", "artifacts/ihuza.db"],
-                  ["IHUZA_ARTIFACTS", "Folder with the model and metadata", "artifacts/"],
+                  ["IHUZA_DB", "Path of the SQLite database", "src/artifacts/ihuza.db"],
+                  ["IHUZA_ARTIFACTS", "Folder with the model and metadata", "src/artifacts/"],
                   ["IHUZA_API_URL", "Dashboard calls a separate API at this address",
                    "empty = API inside the dashboard"],
                   ["SERVICE", "Docker: run the dashboard or the API", "dashboard"],
@@ -651,12 +651,12 @@ def build():
                    "Users type short requests", "Tuned on full and short text"]],
                  [5.6 * cm, 6 * cm, 5.4 * cm]),
            P("A multiplying score (matching x history) and a cap on history were also tried "
-             "and rejected: they hid real winners. Details: reports/model_checks.md.", "small"),
+             "and rejected: they hid real winners. Details: src/reports/model_checks.md.", "small"),
            H2("7.9 Saved model files"),
            table([["File", "Contents"],
-                  ["artifacts/ihuza_model.joblib (about 50 MB)", "Vectorizer (vocabulary), word "
+                  ["src/artifacts/ihuza_model.joblib (about 50 MB)", "Vectorizer (vocabulary), word "
                    "and category profiles, count tables, weights, names, flags"],
-                  ["artifacts/metadata.json", "Version (ihuza-v2), weights, relevance thresholds, "
+                  ["src/artifacts/metadata.json", "Version (ihuza-v2), weights, relevance thresholds, "
                                               "tuning and test results, data source, disclaimer"]],
                  [6 * cm, 11 * cm])]
 
@@ -701,7 +701,7 @@ def build():
                     "relevance check)."]),
            H2("8.3 Results on 2025"),
            table(rows, [8.6 * cm, 2 * cm, 2 * cm, 2 * cm, 2.4 * cm], bold_last=True),
-           Image(str(ROOT / "reports" / "fig_hit_at_5.png"), width=14 * cm, height=5.6 * cm),
+           Image(str(ROOT / "src" / "reports" / "fig_hit_at_5.png"), width=14 * cm, height=5.6 * cm),
            KeepTogether([H2("8.4 Short requests, and v2 against v1"),
            P("People type a line, not a whole tender. Every method was also tested with only "
              "the first line of each 2025 tender. The last row is what the app shows, after "
@@ -754,9 +754,9 @@ def build():
            H2("9.2 What happens when you click \"Find suppliers\""),
            table([["Step", "What happens", "Where"],
                   ["1", "The dashboard sends the request (tender ID or text, options)",
-                   "app/client.py"],
+                   "src/ihuza/dashboard/client.py"],
                   ["2", "The API checks every field (types, ranges, no unknown fields)",
-                   "api/main.py (Pydantic)"],
+                   "src/ihuza/api/main.py (Pydantic)"],
                   ["3", "For a 2026 tender, its text, buyer and real winners are read",
                    "SQLite open_tenders"],
                   ["4", "The text is cleaned and turned into word weights; its product "
@@ -768,7 +768,7 @@ def build():
                   ["7", "The top k are kept; a reason is written and the company profile "
                         "attached for each", "rank.py explain(), database"],
                   ["8", "The answer goes back with the model version and disclaimer; the "
-                        "request time is logged", "api/main.py, request_log"],
+                        "request time is logged", "src/ihuza/api/main.py, request_log"],
                   ["9", "Cards, reasons and (if known) the real winner are shown; a click on "
                         "Helpful / Not helpful is saved", "dashboard, feedback table"]],
                  [1.1 * cm, 11.2 * cm, 4.7 * cm]),
@@ -789,16 +789,16 @@ def build():
            table([["Folder / file", "Contents"],
                   ["src/ihuza/", "load.py (data), profiles.py (features), rank.py (model), "
                                  "evaluate.py (metrics), db.py (database), data_report.py"],
-                  ["scripts/", "build_data, train_model, write_results, build_db, check_2026, "
+                  ["src/ihuza/pipeline/", "build_data, train_model, write_results, build_db, check_2026, "
                                "export_feedback, make_space, deploy_space, make_report_pdf, "
                                "make_guide_pdf"],
-                  ["api/main.py", "The web API"],
-                  ["app/", "streamlit_app.py (dashboard), client.py, requirements.txt"],
-                  ["tests/", "test_api.py, conftest.py"],
-                  ["artifacts/", "ihuza_model.joblib, metadata.json, ihuza.db"],
+                  ["src/ihuza/api/main.py", "The web API"],
+                  ["src/ihuza/dashboard/", "streamlit_app.py (dashboard), client.py, requirements.txt"],
+                  ["src/tests/", "test_api.py, conftest.py"],
+                  ["src/artifacts/", "ihuza_model.joblib, metadata.json, ihuza.db"],
                   ["docs/", "data_dictionary, deployment, demo_script, user_feedback"],
-                  ["reports/", "results, data summary, 2026 check, figures, PDFs"],
-                  ["data/raw, data/processed", "Raw and processed data (never on GitHub)"]],
+                  ["src/reports/", "results, data summary, 2026 check, figures, PDFs"],
+                  ["src/data/raw, src/data/processed", "Raw and processed data (never on GitHub)"]],
                  [4.2 * cm, 12.8 * cm])]
 
     # ------------------------------------------------------------------ 10 usage
@@ -839,11 +839,11 @@ def build():
            H2("10.2 Running it on your computer"),
            P("Needs Python 3.11. In a terminal, in the project folder:"),
            code("pip install -r requirements.txt\npip install -e .\n"
-                "streamlit run app/streamlit_app.py      # opens http://localhost:8501"),
-           P("The model and database files must be in <font face='Courier'>artifacts/</font>. "
+                "streamlit run src/ihuza/dashboard/streamlit_app.py      # opens http://localhost:8501"),
+           P("The model and database files must be in <font face='Courier'>src/artifacts/</font>. "
              "If they are missing, rebuild them (10.4)."),
            H2("10.3 Using the API"),
-           code("uvicorn api.main:app --reload          # docs at http://127.0.0.1:8000/docs"),
+           code("uvicorn ihuza.api.main:app --reload          # docs at http://127.0.0.1:8000/docs"),
            KeepTogether([P("Example request and (shortened) answer:"),
            code('POST /match/tender\n'
                 '{"text": "supply of maize flour and beans for prisoners", "k": 5}\n\n'
@@ -856,26 +856,26 @@ def build():
                 ' "disclaimer": "Suggestions only, based on public procurement history. ..."}')]),
            H2("10.4 Rebuilding the data and the model"),
            P("Put <font face='Courier'>rwanda_bulk_full.csv.tar.gz</font> in "
-             "<font face='Courier'>data/raw/</font>, then:"),
-           code("python scripts/build_data.py      # raw CSVs -> clean tables      (~2 min)\n"
-                "python scripts/train_model.py     # tune 2024, test 2025, save    (~7 min)\n"
-                "python scripts/build_db.py        # SQLite database               (~40 s)\n"
-                "python scripts/check_2026.py      # second check on 2026\n"
+             "<font face='Courier'>src/data/raw/</font>, then:"),
+           code("python -m ihuza.pipeline.build_data      # raw CSVs -> clean tables      (~2 min)\n"
+                "python -m ihuza.pipeline.train_model     # tune 2024, test 2025, save    (~7 min)\n"
+                "python -m ihuza.pipeline.build_db        # SQLite database               (~40 s)\n"
+                "python -m ihuza.pipeline.check_2026      # second check on 2026\n"
                 "python -m pytest -q               # run the tests\n"
-                "python scripts/make_guide_pdf.py  # rebuild this guide"),
+                "python -m ihuza.pipeline.make_guide_pdf  # rebuild this guide"),
            H2("10.5 Deploying online"),
            H3("Streamlit Community Cloud"),
            bullets(["Push the repository to GitHub, including the model and database "
-                    "(<font face='Courier'>git add -f artifacts/ihuza_model.joblib "
-                    "artifacts/ihuza.db</font>; about 55 MB, no raw data).",
+                    "(<font face='Courier'>git add -f src/artifacts/ihuza_model.joblib "
+                    "src/artifacts/ihuza.db</font>; about 55 MB, no raw data).",
                     "On share.streamlit.io: New app, repository and branch, main file "
-                    "<font face='Courier'>app/streamlit_app.py</font>, Advanced settings, "
+                    "<font face='Courier'>src/ihuza/dashboard/streamlit_app.py</font>, Advanced settings, "
                     "Python 3.11, Deploy.",
-                    "<font face='Courier'>app/requirements.txt</font> pins the exact package "
+                    "<font face='Courier'>src/ihuza/dashboard/requirements.txt</font> pins the exact package "
                     "versions the model was saved with."]),
            H3("Hugging Face Spaces or Docker"),
-           code("python scripts/make_space.py                         # bundle -> dist/hf_space\n"
-                "python scripts/deploy_space.py USER/ihuza-ai         # after: hf auth login\n"
+           code("python -m ihuza.pipeline.make_space                         # bundle -> dist/hf_space\n"
+                "python -m ihuza.pipeline.deploy_space USER/ihuza-ai         # after: hf auth login\n"
                 "docker build -t ihuza . && docker run -p 7860:7860 ihuza"),
            P("Free hosts restart now and then and lose feedback: download it from tab 4 "
              "after each session.", "small"),
@@ -883,7 +883,7 @@ def build():
            P("Follow <font face='Courier'>docs/user_feedback.md</font>: 3–5 testers "
              "(procurement officer, SME owner, classmates), a 10-minute session with three "
              "tasks and five questions, then:"),
-           code("python scripts/export_feedback.py --csv ihuza_feedback.csv  # -> reports/feedback_log.md")]
+           code("python -m ihuza.pipeline.export_feedback --csv ihuza_feedback.csv  # -> src/reports/feedback_log.md")]
 
     # ------------------------------------------------------------------ 11 testing
     st += [H1("11. Testing, monitoring and feedback"),

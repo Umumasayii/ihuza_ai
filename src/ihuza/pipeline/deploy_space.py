@@ -5,8 +5,8 @@ One-time setup (you do this; the script never sees your password or token):
     hf auth login            # paste a token with "write" access from huggingface.co/settings/tokens
 
 Deploy / redeploy:
-    python scripts/make_space.py
-    python scripts/deploy_space.py YOUR-HF-USERNAME/ihuza-ai
+    python -m ihuza.pipeline.make_space
+    python -m ihuza.pipeline.deploy_space YOUR-HF-USERNAME/ihuza-ai
 
 Hugging Face then builds the Dockerfile (a few minutes). The app appears at
 https://huggingface.co/spaces/YOUR-HF-USERNAME/ihuza-ai
@@ -14,16 +14,16 @@ https://huggingface.co/spaces/YOUR-HF-USERNAME/ihuza-ai
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 BUNDLE = ROOT / "dist" / "hf_space"
 
 
 def main():
     if len(sys.argv) != 2 or "/" not in sys.argv[1]:
-        raise SystemExit("usage: python scripts/deploy_space.py <hf-username>/<space-name>")
+        raise SystemExit("usage: python -m ihuza.pipeline.deploy_space <hf-username>/<space-name>")
     repo_id = sys.argv[1]
     if not (BUNDLE / "Dockerfile").exists():
-        raise SystemExit("dist/hf_space missing: run python scripts/make_space.py first")
+        raise SystemExit("dist/hf_space missing: run python -m ihuza.pipeline.make_space first")
     from huggingface_hub import HfApi
 
     api = HfApi()

@@ -1,5 +1,5 @@
 # keep the image small and free of raw data, caches and local config
-data/
+src/data/
 .git/
 .claude/
 .venv/
@@ -8,7 +8,7 @@ dist/
 notebooks/
 src/tests/
 docs/
-scripts/
+src/ihuza/pipeline/
 **/__pycache__/
 **/*.pyc
 *.egg-info/

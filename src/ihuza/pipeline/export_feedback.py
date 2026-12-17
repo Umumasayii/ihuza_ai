@@ -1,11 +1,11 @@
-"""Save the feedback collected in the app to reports/feedback_log.md (+ CSV).
+"""Save the feedback collected in the app to src/reports/feedback_log.md (+ CSV).
 
-    python scripts/export_feedback.py                       # local database
-    python scripts/export_feedback.py --url https://USER-ihuza-ai.hf.space   # live API
+    python -m ihuza.pipeline.export_feedback                       # local database
+    python -m ihuza.pipeline.export_feedback --url https://USER-ihuza-ai.hf.space   # live API
 
 The deployed dashboard serves the API in-process, so for the Space use the CSV download
 button in the "Feedback & monitoring" tab and pass it with --csv instead:
-    python scripts/export_feedback.py --csv ihuza_feedback.csv
+    python -m ihuza.pipeline.export_feedback --csv ihuza_feedback.csv
 """
 import argparse
 import sys
@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
-OUT_MD = ROOT / "reports" / "feedback_log.md"
-OUT_CSV = ROOT / "reports" / "feedback_log.csv"
+OUT_MD = ROOT / "src" / "reports" / "feedback_log.md"
+OUT_CSV = ROOT / "src" / "reports" / "feedback_log.csv"
 COLS = ["id", "created_at", "kind", "query", "rank", "suggested", "vote", "comment",
         "model_version"]
 
