@@ -6,7 +6,7 @@ data/
 venv/
 dist/
 notebooks/
-tests/
+src/tests/
 docs/
 scripts/
 **/__pycache__/

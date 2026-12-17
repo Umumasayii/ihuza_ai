@@ -25,5 +25,5 @@ jobs:
         run: pip install -r requirements-deploy.txt pytest
       - name: Test
         env:
-          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/src
+          PYTHONPATH: ${{ github.workspace }}/src
         run: python -m pytest -q
