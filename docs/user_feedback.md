@@ -38,7 +38,7 @@ After each session, open *Feedback & monitoring* and click **Download all feedba
 (on the free host the list resets when the Space restarts), then:
 
 ```powershell
-python scripts/export_feedback.py --csv ihuza_feedback.csv   # -> reports/feedback_log.md
+python -m ihuza.pipeline.export_feedback --csv ihuza_feedback.csv   # -> src/reports/feedback_log.md
 ```
 
 ## Feedback log (fill in)
@@ -66,4 +66,4 @@ same loop:
 | Buyer reasons quoted places and colours ("rwanda", "nyarugenge", "blue") | Place names and colours added to the same list |
 | Emerging firms (0-3 wins) found less often than average | *New suppliers* view (text match only, active firms with 0-3 wins) |
 | Buttons cut off, "1 past wins" | Wider columns, correct plural |
-| Pharmacies (KIPHARMA) suggested for 'tablet' / computer requests; a fuel company for 'paracetamol'; a rice company in the *New suppliers* view for computers | Model v2: UNSPSC product categories from `tender_items.csv` and a relevance filter (word match + category overlap); 33 regression tests in `tests/test_model_quality.py`. Details: `reports/model_checks.md` |
+| Pharmacies (KIPHARMA) suggested for 'tablet' / computer requests; a fuel company for 'paracetamol'; a rice company in the *New suppliers* view for computers | Model v2: UNSPSC product categories from `tender_items.csv` and a relevance filter (word match + category overlap); 33 regression tests in `src/tests/test_model_quality.py`. Details: `src/reports/model_checks.md` |
