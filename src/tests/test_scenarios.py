@@ -1,5 +1,5 @@
 """Demo-readiness scenarios: cold start, evidence, privacy, multilingual input, admin access.
-Run:  python -m pytest -q tests/test_scenarios.py      (uses a temporary copy of the database)
+Run:  python -m pytest -q src/tests/test_scenarios.py      (uses a temporary copy of the database)
 """
 import re
 import sqlite3
