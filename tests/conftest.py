@@ -23,7 +23,7 @@ def client(tmp_path_factory, monkeypatch_session):
     monkeypatch_session.setenv("IHUZA_DB", str(tmp_db))
     monkeypatch_session.setenv("IHUZA_FEEDBACK_DB", str(tmp / "feedback_test.db"))
     monkeypatch_session.setenv("IHUZA_ADMIN_TOKEN", ADMIN_TOKEN)
-    from api.main import app
+    from ihuza.api.main import app
     with TestClient(app) as c:
         yield c
 
@@ -39,7 +39,7 @@ def monkeypatch_session():
 def open_tender(client):
     """An already-awarded 2026 tender from the database."""
     import sqlite3
-    from api.main import state
+    from ihuza.api.main import state
     con = sqlite3.connect(state["db"])
     ocid, buyer_id = con.execute(
         "SELECT ocid, buyer_id FROM open_tenders WHERE winner_ids != '' "

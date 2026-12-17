@@ -221,7 +221,7 @@ def test_supplier_match_has_description(client, known_supplier):
 def test_descriptions_hold_no_contact_data(client):
     import re
     import sqlite3
-    from api.main import state
+    from ihuza.api.main import state
     con = sqlite3.connect(state["db"])
     rows = [d for (d,) in con.execute("SELECT description FROM suppliers")]
     assert rows and all(isinstance(d, str) for d in rows)

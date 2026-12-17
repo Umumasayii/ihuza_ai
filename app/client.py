@@ -34,7 +34,7 @@ class IhuzaClient:
         else:
             from fastapi.testclient import TestClient
 
-            from api.main import app
+            from ihuza.api.main import app
             self._tc = TestClient(app)
             self._tc.__enter__()          # runs the lifespan: loads model + database
             self.mode = "built-in API (same process)"
