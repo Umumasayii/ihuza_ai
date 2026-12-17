@@ -117,7 +117,7 @@ def test_business_k_limits_and_validation(client):
 
 # ---------------------------------------------------------------- 12 privacy
 def test_individuals_are_not_searchable_or_named(client):
-    from api.main import state
+    from ihuza.api.main import state
     con = sqlite3.connect(state["db"])
     n_ind = con.execute("SELECT COUNT(*) FROM suppliers WHERE is_company = 0").fetchone()[0]
     names = {r[0] for r in con.execute("SELECT display_name FROM suppliers WHERE is_company = 0")}
@@ -139,7 +139,7 @@ def test_feedback_comments_and_monitoring_are_admin_only(client):
 
 
 def test_feedback_is_not_written_to_the_shipped_database(client):
-    from api.main import state
+    from ihuza.api.main import state
     assert state["fdb"] != state["db"]
     con = sqlite3.connect(state["db"])
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -175,7 +175,7 @@ def test_status_rule():
 
 # ---------------------------------------------------------------- 14 multiple winners
 def test_tender_with_several_winners_lists_them(client):
-    from api.main import state
+    from ihuza.api.main import state
     con = sqlite3.connect(state["db"])
     row = con.execute("SELECT ocid, winner_ids FROM open_tenders WHERE winner_ids LIKE '%,%' "
                       "LIMIT 1").fetchone()
@@ -201,7 +201,7 @@ def test_version_is_the_single_metrics_source(client):
 
 # ---------------------------------------------------------------- 16 rate limit
 def test_rate_limit(client, monkeypatch):
-    from api import main
+    from ihuza.api import main
     main._hits.clear()
     monkeypatch.setenv("IHUZA_RATE_LIMIT", "3")
     codes = [client.get("/health").status_code for _ in range(5)]
@@ -211,7 +211,7 @@ def test_rate_limit(client, monkeypatch):
 
 # ---------------------------------------------------------------- 17 descriptions honest
 def test_descriptions_do_not_claim_what_firms_sell(client):
-    from api.main import state
+    from ihuza.api.main import state
     con = sqlite3.connect(state["db"])
     rows = [d for (d,) in con.execute("SELECT description FROM suppliers")]
     con.close()

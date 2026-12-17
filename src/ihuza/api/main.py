@@ -1,6 +1,6 @@
 """Ihuza AI API: match Rwandan suppliers (SMEs) with public buyers.
 
-    uvicorn api.main:app --reload        then open http://127.0.0.1:8000/docs
+    uvicorn ihuza.api.main:app --reload        then open http://127.0.0.1:8000/docs
 
 Endpoints
     GET  /health              service and model status
@@ -44,8 +44,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ihuza import db
 from ihuza import evidence as ev_mod
 
-ROOT = Path(__file__).resolve().parents[1]
-ARTIFACTS = Path(os.environ.get("IHUZA_ARTIFACTS", ROOT / "artifacts"))
+ROOT = Path(__file__).resolve().parents[3]
+ARTIFACTS = Path(os.environ.get("IHUZA_ARTIFACTS", ROOT / "src" / "artifacts"))
 DISCLAIMER = ("Suggestions only, based on public procurement records. They do not show "
               "eligibility, stock, capacity or a chance of winning. A person decides.")
 SOURCE = "Rwanda Public Procurement Authority, Umucyo OCDS open data, CC BY-NC-SA 4.0"

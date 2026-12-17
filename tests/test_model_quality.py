@@ -9,7 +9,7 @@ from ihuza.rank import tender_features
 
 @pytest.fixture(scope="module")
 def model(client):
-    from api.main import state
+    from ihuza.api.main import state
     return state["model"]
 
 
