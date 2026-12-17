@@ -5,10 +5,10 @@
        types), so the model works for both.
     2. Test: profiles from 2018-2024, score 2025 tenders once, compare with baselines,
        for full texts and short requests, plus the off-category rate of the top 5.
-    3. Save: final model on all history (2018-2025) -> artifacts/ihuza_model.joblib
-       + artifacts/metadata.json (version, weights, metrics).
+    3. Save: final model on all history (2018-2025) -> src/artifacts/ihuza_model.joblib
+       + src/artifacts/metadata.json (version, weights, metrics).
 
-    python scripts/train_model.py          (run scripts/build_data.py first)
+    python -m ihuza.pipeline.train_model          (run src/ihuza/pipeline/build_data.py first)
 """
 import itertools
 import json
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import joblib
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
 from ihuza.evaluate import (evaluate, evaluate_buyers, filtered_metrics,  # noqa: E402
@@ -28,7 +28,7 @@ from ihuza.load import read_table  # noqa: E402
 from ihuza.profiles import get_profiles, slim  # noqa: E402
 from ihuza.rank import HISTORY, IhuzaModel  # noqa: E402
 
-ART = ROOT / "artifacts"
+ART = ROOT / "src" / "artifacts"
 VERSION = "ihuza-v2"
 
 GRID = {
@@ -40,7 +40,7 @@ GRID = {
     "pop": [0.0, 0.05, 0.1, 0.2],
     "recent": [0.0, 0.1, 0.3],
 }
-# Grid above was narrowed after a first pass (reports/model_checks.md): category weights
+# Grid above was narrowed after a first pass (src/reports/model_checks.md): category weights
 # above 0.25 and multiplying history by relevance both lost real winners on 2024.
 # v1 (additive score, no product categories), kept to show what changed
 V1_WEIGHTS = {"text": 1.0, "winsim": 0.5, "buyer": 0.05, "bidbuy": 0.02, "pop": 0.05,
@@ -152,7 +152,7 @@ def main():
     }
     (ART / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     size = (ART / "ihuza_model.joblib").stat().st_size / 1e6
-    print(f"  saved artifacts/ihuza_model.joblib ({size:.0f} MB) and metadata.json")
+    print(f"  saved src/artifacts/ihuza_model.joblib ({size:.0f} MB) and metadata.json")
     import write_results
     write_results.main()
     print(f"done in {time.time() - t0:.0f}s")

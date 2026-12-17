@@ -1,12 +1,12 @@
-"""Run the whole data phase: raw CSVs -> data/processed/*.parquet -> reports/data_summary.md.
+"""Run the whole data phase: raw CSVs -> src/data/processed/*.parquet -> src/reports/data_summary.md.
 
-    python scripts/build_data.py
+    python -m ihuza.pipeline.build_data
 """
 import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 from ihuza import data_report, load, profiles  # noqa: E402
 
