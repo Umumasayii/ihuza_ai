@@ -28,6 +28,33 @@
 .block-container { padding-top: 1.4rem; max-width: 1320px; }
 header[data-testid="stHeader"] { background: transparent; }
 
+/* Menu button shown when the sidebar is closed (always the case on phones at first):
+   a labelled sun-yellow pill instead of Streamlit's faint arrow, so it never blends
+   into the dark banner. */
+[data-testid="stExpandSidebarButton"] {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; width: auto;
+  padding: 0 14px 0 10px; border-radius: 999px; border: 0;
+  background: var(--sun); color: var(--night); box-shadow: var(--shadow-2);
+  font: 700 14px var(--body);
+}
+[data-testid="stExpandSidebarButton"]:hover { background: #F8CD69; }
+[data-testid="stExpandSidebarButton"]:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+[data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { font-size: 0; color: var(--night); }
+[data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"]::before {
+  content: "\2630"; font: 700 18px/1 var(--body);
+}
+[data-testid="stExpandSidebarButton"]::after { content: "Menu"; }
+
+/* Phones and small tablets: a solid top bar so the Menu button (and Streamlit's own
+   toolbar) sit above the content instead of on top of the banner. */
+@media (max-width: 900px) {
+  header[data-testid="stHeader"] {
+    background: rgba(247, 246, 241, .97); border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(6px);
+  }
+  .block-container { padding-top: 4.6rem; }
+}
+
 /* ---------- header (compact: the work starts above the fold) ---------- */
 .hz-top {
   position: relative; overflow: hidden; border-radius: 20px; color: #F2F7F3;
